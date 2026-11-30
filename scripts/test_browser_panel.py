@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright, expect
 PANEL = Path(__file__).resolve().parents[1] / "custom_components/irpat_efficiency/frontend/panel.js"
 
 FIXTURE = {
-    "entry_id": "test", "name": "Test installation",
+    "entry_id": "test", "name": "Test installation", "integration_version": "0.1.0-beta.2",
     "topology": {
         "floors": [{"id": "f", "name": "Ground"}],
         "zones": [{"id": "z", "name": "Zone"}],
@@ -100,7 +100,7 @@ def run_case(browser, language, width, dark):
     panel = page.locator("irpat-efficiency-panel")
     expect(panel.get_by_role("heading", name="Test installation", exact=True)).to_be_visible()
     expect(panel.get_by_text("21.5 °C", exact=True)).to_be_visible()
-    expect(panel.get_by_text("beta.1", exact=True)).to_be_visible()
+    expect(panel.get_by_text("0.1.0-beta.2", exact=True)).to_be_visible()
     expect(panel.locator(".room-tile")).to_have_attribute("data-status", "cold")
     assert panel.locator(".room-tile").bounding_box()["height"] <= 88, "Closed room tile too tall"
     assert panel.locator(".comfort-grid").evaluate("(e) => getComputedStyle(e).gridTemplateColumns.split(\' \').length") == 3

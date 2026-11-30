@@ -9,7 +9,7 @@ from .hybrid_evidence import PREFIX
 EXPORT_VERSION = 1
 MAX_BYTES = 4 * 1024 * 1024
 CSV_SECTIONS = ('temperatures', 'energy', 'hydraulics', 'profiles', 'observations',
-                'comparisons', 'defrost', 'modes', 'fuel')
+                'comparisons', 'defrost', 'modes', 'fuel', 'manual_energy')
 
 
 def capture(entry_id, name, topology, runtime, now):
@@ -36,6 +36,7 @@ def capture(entry_id, name, topology, runtime, now):
         'hydraulics': get('journals').entries, 'profiles': get('profiles').profiles,
         'adjustment_reviews': getattr(get('journals'), 'reviews', []),
         'observations': reports['observations'], 'comparisons': reports['reports'],
+        'manual_energy': reports.get('manual_energy', []),
         'defrost': defrost.committed, 'modes': modes.committed,
         'storage_status': {'temperature_save_failed': history.save_failed,
                            'energy_save_failed': energy.save_failed,

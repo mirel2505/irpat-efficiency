@@ -4,6 +4,7 @@ from copy import deepcopy
 from uuid import uuid4
 
 from .building_report import snapshot, compare
+from .manual_energy import mutate, revision
 
 
 def _label(value, limit=120):
@@ -26,6 +27,8 @@ class ReportStore:
             if not isinstance(saved, dict) or any(not isinstance(saved.get(k), list) for k in self.data):
                 raise ValueError('invalid_report_store')
             self.data = deepcopy(saved)
+            if not isinstance(self.data.get('manual_energy', []), list):
+                raise ValueError('invalid_manual_energy_store')
 
     def overview(self):
         return deepcopy(self.data)
@@ -64,6 +67,21 @@ class ReportStore:
             await self.store.async_save(deepcopy(data))
             self.data = data
             return deepcopy(result)
+
+    def manual_energy(self):
+        rows = deepcopy(self.data.get("manual_energy", []))
+        return {"records": rows, "revision": revision(rows)}
+
+    async def async_manual_energy(self, **kwargs):
+        async with self.lock:
+            if self.closed:
+                raise ValueError("store_closed")
+            rows = mutate(self.data.get("manual_energy", []), **kwargs)
+            data = deepcopy(self.data)
+            data["manual_energy"] = rows
+            await self.store.async_save(deepcopy(data))
+            self.data = data
+            return self.manual_energy()
 
     async def async_close(self):
         async with self.lock:
