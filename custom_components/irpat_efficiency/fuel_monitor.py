@@ -6,6 +6,7 @@ from .const import DOMAIN
 from .storage_identity import storage_key
 from .energy_store import EnergyStore
 from .fuel_economics import UNIT_ALIASES, finite, fuel_cost
+from .accounting_meter import raw_sample
 
 
 class FuelMonitor:
@@ -20,6 +21,12 @@ class FuelMonitor:
         result = {}
         for source in topology["sources"]:
             f = source.get("fuel", {})
+            raw = source.get("raw_fuel_meter")
+            if raw and not f.get("meter_entity"):
+                sample = raw_sample(self.hass.states.get(raw["entity_id"]), raw, now)
+                sample["blocked"] = raw["entity_id"] in electric
+                result[source["id"]] = sample
+                continue
             eid = f.get("meter_entity")
             if not eid:
                 continue
@@ -54,11 +61,15 @@ class FuelMonitor:
             for row in result.get(source["id"], {}).values():
                 # EnergyStore's generic counter internals retain legacy names;
                 # only this separate fuel ledger uses them for input energy.
-                row["fuel_kwh"] = row.pop("electric_kwh")
+                value = row.pop("electric_kwh")
+                raw = source.get("raw_fuel_meter") if not f.get("meter_entity") else None
+                row["fuel_kwh"] = None if raw else value
+                if raw:
+                    row.update(raw_quantity=value, raw_unit=raw["unit"], raw_kind=raw["kind"])
                 row.pop("modes", None)
                 row.pop("estimated_cost", None)
                 row["energy_basis"] = f.get("basis")
-                row["current_tariff_cost"] = fuel_cost(row["fuel_kwh"], f)
+                row["current_tariff_cost"] = None if raw else fuel_cost(row["fuel_kwh"], f)
         return result
 
     def export(self):
@@ -67,7 +78,11 @@ class FuelMonitor:
         for sid, segments in self.history.data.items():
             for i, seg in enumerate(segments):
                 for day, row in sorted(seg["ledger"].get("days", {}).items()):
-                    rows.append({"source_id": sid, "meter_segment": i, "meter_signature": seg["signature"],
-                                 "local_date": day, "fuel_kwh": row["electric_kwh"] if row["electric_seconds"] else None,
+                    signature = seg["signature"]
+                    raw = len(signature) >= 5 and signature[2] == "raw_fuel"
+                    value = row["electric_kwh"] if row["electric_seconds"] else None
+                    rows.append({"source_id": sid, "meter_segment": i, "meter_signature": signature,
+                                 "local_date": day, "fuel_kwh": None if raw else value,
+                                 **({"raw_quantity": value, "raw_kind": signature[3], "raw_unit": signature[4]} if raw else {}),
                                  "observed_seconds": row["electric_seconds"]})
         return rows

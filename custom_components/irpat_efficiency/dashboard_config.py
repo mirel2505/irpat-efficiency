@@ -15,6 +15,7 @@ from .telemetry import ROLE_GROUPS, BINARY, UNITS, TEMPERATURES, set_binding
 from .telemetry_reader import read_telemetry
 from .source_settings import set_source_settings
 from .operation_mode import configure_mode, MODES
+from .accounting_meter import configure_raw_meter, meter_unit
 
 
 def revision(entry):
@@ -69,7 +70,8 @@ def source_entities(hass):
             if compatible:
                 roles.append(role)
         result.append({"entity_id": eid, "name": item["name"], "roles": roles,
-                       "state": state.state if state else None, "unit": unit})
+                       "state": state.state if state else None, "unit": unit,
+                       "counter_unit": meter_unit(state.attributes) if state else None})
     return result
 
 
@@ -240,6 +242,18 @@ def apply_action(hass, topology, action, p):
         except ValueError as exc:
             raise TopologyError(str(exc)) from exc
         return data
+    if action == "raw_fuel_meter":
+        eid = p.get("entity_id")
+        unit = None
+        if eid is not None:
+            state = hass.states.get(eid)
+            unit = meter_unit(state.attributes) if state else None
+            if unit is None:
+                raise TopologyError("invalid_meter")
+        try:
+            return configure_raw_meter(data, p["id"], p.get("kind"), eid, unit)
+        except ValueError as exc:
+            raise TopologyError(str(exc)) from exc
     if action == "source_properties":
         fields = {k: p[k] for k in ("fluid_type", "density_kg_m3", "cp_j_kgk",
                   "tariff", "currency", "power_boundary_confirmed", "energy_boundary_confirmed")}

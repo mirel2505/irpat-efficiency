@@ -20,3 +20,16 @@ checking. Exact duplicates rejected. Overlapping bills remain the user's
 responsibility; totals are grouped by entry date and never prorated. Stored in
 existing report store as an optional field; JSON and CSV export included.
 No smart meter or daily recording required. Limit: 5,000 records.
+
+## Increment 3 – hybrid accounting and HA meters
+Manual records may reference a specific heat source or remain unassigned; old
+records remain valid. Filter by source and month. Electric HA meters use the
+existing source sensor binding. Gas/LPG can use either the existing calibrated
+fuel meter or a raw cumulative HA meter (kWh, m³, L, kg as appropriate) without
+tariff or calorific value. Raw observations use isolated signature segments in
+the existing fuel ledger, never treated as kWh unless explicitly in that unit.
+No automatic combining of manual/automatic totals, no inference across gaps,
+no assignment of a shared meter to two sources. Configuration changes may
+restart the thermal analysis epoch. Raw meters must report frequently enough for
+the existing five-minute sampling policy (fresh within 60 seconds); sparse
+counters may show low coverage. No recorder backfill yet.

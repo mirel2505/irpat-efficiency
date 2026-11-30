@@ -758,13 +758,13 @@ class IrpatEfficiencyPanel extends HTMLElement {
   fuelEconomics(entry) {
     const history=entry.fuel_history||{}, econ=entry.economics||{}, sources=entry.topology.sources||[];
     const box=this.node("section",undefined,"card");
-    if(!sources.some(s=>s.fuel||s.scenario_cop!=null)&&!(econ.comparisons||[]).length)return this.node("div");
+    if(!sources.some(s=>s.fuel||s.raw_fuel_meter||s.scenario_cop!=null)&&!(econ.comparisons||[]).length)return this.node("div");
     box.append(this.node("h2",this.t("Combustibil și cost termic","Fuel and heat cost")));
     if(entry.fuel_save_failed)box.append(this.node("p",this.t("Salvarea istoricului combustibilului a eșuat.","Fuel history save failed."),"status-warm"));
     const periods={daily:this.t("Astăzi","Today"),weekly:this.t("Săptămâna curentă","This week"),monthly:this.t("Luna curentă","This month"),annual:this.t("Anul curent","This year")};
     for(const s of sources){
       const modeled=econ.modeled?.[s.id], rows=history[s.id];
-      if(!s.fuel&&!modeled)continue;
+      if(!s.fuel&&!s.raw_fuel_meter&&!modeled)continue;
       box.append(this.node("h3",s.name));
       if(s.fuel)box.append(this.node("p",this.t("Tarif combustibil: ","Fuel tariff: ")+s.fuel.tariff+" "+s.fuel.currency+"/"+s.fuel.billing_unit+" · "+s.fuel.basis));
       if(modeled)box.append(this.node("p",this.t("Scenariu estimat: ","Estimated scenario: ")+modeled.amount.toFixed(3)+" "+modeled.currency+"/kWh "+this.t("termic util","useful heat")+(modeled.complete?"":" · "+this.t("electricitate auxiliară necuantificată","auxiliary electricity unknown"))));
@@ -773,7 +773,8 @@ class IrpatEfficiencyPanel extends HTMLElement {
         const grid=this.node("div",undefined,"grid");
         for(const [key,label] of Object.entries(periods)){
           const r=rows[key];if(!r)continue;
-          const card=this.card(label,r.fuel_kwh==null?"—":r.fuel_kwh.toFixed(2)+" kWh "+this.t("intrare","input"));
+          const val=r.raw_unit?(r.raw_quantity==null?"—":r.raw_quantity.toFixed(3)+" "+(r.raw_unit==="m3"?"m³":r.raw_unit)):(r.fuel_kwh==null?"—":r.fuel_kwh.toFixed(2)+" kWh "+this.t("intrare","input"));
+          const card=this.card(label,val);
           card.append(this.node("small",this.t("Acoperire: ","Coverage: ")+(r.coverage==null?"—":(100*r.coverage).toFixed(1)+"%"),"muted"));
           if(r.current_tariff_cost){const c=r.current_tariff_cost;card.append(this.node("small",c.quantity.toFixed(3)+" "+c.unit+" · "+c.amount.toFixed(2)+" "+c.currency+" ("+this.t("tarif actual","current tariff")+")","muted"));}
           grid.append(card);
@@ -1486,6 +1487,20 @@ class IrpatEfficiencyPanel extends HTMLElement {
           if(current)sf.form.append(this.node("small",reading?.status==="reported"?String(reading.value)+(reading.unit?" "+reading.unit:""):this.t("Citire indisponibilă sau invalidă","Unavailable or invalid reading"),"muted"));
         }
         sf.finish();row.append(sensorBox);
+        if(["gas","other","hybrid","unintegrated"].includes(source.source_type)){
+          const fuelBox=this.node("details",undefined,"remove-confirm");fuelBox.append(this.node("summary",this.t("Contor consum gaz / GPL din HA","Gas / LPG consumption meter from HA")));
+          if(source.fuel?.meter_entity){fuelBox.append(this.node("p",this.t("Există deja un contor de combustibil configurat în setările avansate. Nu adăuga un al doilea pentru același consum.","A fuel meter is already configured in advanced settings. Do not add a second meter for the same consumption.")));}
+          else{
+            const current=source.raw_fuel_meter||{};
+            const ff=this.setupForm(fuelBox,this.t("Salvează contorul","Save meter"),()=>this.setupAction("raw_fuel_meter",{id:source.id,kind:kind.value,entity_id:meter.value||null}));
+            const kind=this.setupField(ff.form,this.t("Combustibil","Fuel"),"select",current.kind||"natural_gas",[["natural_gas",this.t("Gaz natural","Natural gas")],["lpg","GPL / LPG"]]);
+            const options=[["",this.t("Fără contor (manual)","No meter (manual)")],...entities.filter(e=>["kWh","m3","L","kg"].includes(e.counter_unit)).map(e=>[e.entity_id,e.name+" · "+e.counter_unit+" ("+e.entity_id+")"])];
+            if(current.entity_id&&!options.some(x=>x[0]===current.entity_id))options.push([current.entity_id,current.entity_id]);
+            const meter=this.entityField(ff.form,this.t("Contor cumulativ","Cumulative meter"),current.entity_id||"",options);
+            ff.form.append(this.node("small",this.t("Alege un contor cumulativ de consum, nu nivelul rezervorului sau puterea instantanee. Unitatea se preia din HA. Nu este necesară conversia în kWh.","Select a cumulative consumption meter, not tank level or instantaneous power. Unit is read from HA; no kWh conversion is needed.")));ff.finish();
+          }
+          row.append(fuelBox);
+        }
         const props=this.node("details",undefined,"remove-confirm");props.append(this.node("summary",this.t("Agent termic și măsurători","Fluid and measurements")));
         const pf=this.setupForm(props,this.t("Salvează proprietățile","Save properties"),()=>this.setupAction("source_properties",{id:source.id,fluid_type:fluid.value,density_kg_m3:num(density),cp_j_kgk:num(cp),tariff:num(tariff),currency:currency.value||null,power_boundary_confirmed:power.checked,energy_boundary_confirmed:energy.checked}));
         const fluid=this.setupField(pf.form,this.t("Agent termic","Heat transfer fluid"),"select",source.fluid_type||"unknown",[["unknown",this.t("Necunoscut","Unknown")],["water",this.t("Apă","Water")],["propylene_glycol",this.t("Propilen glicol","Propylene glycol")],["ethylene_glycol",this.t("Etilen glicol","Ethylene glycol")],["other",this.t("Altul","Other")]]);
