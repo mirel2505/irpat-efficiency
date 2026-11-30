@@ -33,13 +33,30 @@ class EventJournal:
             raise ValueError('invalid_event')
         self.pending.append(deepcopy(event))
 
+    def amend(self, event_id, fields):
+        """Queue a replacement without mutating committed data before save."""
+        current = next((e for e in reversed(self.pending + []) if e.get("event_id") == event_id), None)
+        if current is None:
+            current = next((e for e in reversed(self.committed) if e.get("event_id") == event_id), None)
+        if current is None:
+            return False
+        updated = {**current, **fields}
+        if updated.get("event_id") != event_id or not self._valid(updated):
+            raise ValueError("invalid_event")
+        self.pending = [e for e in self.pending if e.get("event_id") != event_id]
+        self.pending.append(deepcopy(updated))
+        return True
+
     async def async_flush(self, now):
         if type(now) not in (int, float) or not isfinite(now):
             raise ValueError('invalid_timestamp')
         # Bound unsaved observations too; retention applies even during a disk failure.
         self.pending = [e for e in self.pending if e[self.time_key] >= now-self.retention_seconds][-self.limit:]
-        events = [e for e in self.committed + self.pending
-                  if e[self.time_key] >= now-self.retention_seconds][-self.limit:]
+        amended = {e['event_id']:e for e in self.pending if e.get('event_id') is not None}
+        known = {e.get('event_id') for e in self.committed}
+        combined = [amended.get(e.get('event_id'), e) for e in self.committed]
+        combined += [e for e in self.pending if e.get('event_id') is None or e['event_id'] not in known]
+        events = [e for e in combined if e[self.time_key] >= now-self.retention_seconds][-self.limit:]
         if events != self.committed or self.pending:
             try:
                 await self.store.async_save({'events': deepcopy(events)})

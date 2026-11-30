@@ -1,5 +1,6 @@
 """Optional per-source defrost observations; no inference from missing states."""
 from math import isfinite
+from .defrost_analysis import negative_heat_kwh
 
 
 def enabled_sources(topology):
@@ -18,7 +19,7 @@ def _delta(first, last):
     return last - first if _number(first) and _number(last) and 0 <= first <= last else None
 
 
-def observe(previous, sample, *, max_gap=90, boundary_confirmed=False):
+def observe(previous, sample, *, max_gap=90, boundary_confirmed=False, thermal_confirmed=False):
     """Pure transition tracker for regularly sampled binary state.
 
     A cycle must have an observed off->on->off sequence with no invalid
@@ -37,15 +38,24 @@ def observe(previous, sample, *, max_gap=90, boundary_confirmed=False):
     energy = energy if _number(energy) and energy >= 0 else None
     supply = sample.get('supply_c')
     supply = supply if _number(supply) else None
-    state = {'timestamp': stamp, 'active': active, 'electric_kwh': energy, 'start': None}
+    thermal = sample.get('thermal_w')
+    thermal = thermal if _number(thermal) and thermal_confirmed is True else None
+    state = {'timestamp': stamp, 'active': active, 'electric_kwh': energy,
+             'supply_c': supply, 'thermal_w': thermal, 'start': None}
     if active and old.get('active') is False:
         state['start'] = {'timestamp': stamp, 'electric_kwh': energy,
                           'energy_valid': boundary_confirmed is True and energy is not None,
-                          'supply_start_c': supply, 'supply_min_c': supply}
+                          'supply_start_c': supply, 'supply_min_c': supply,
+                          'pre_defrost_supply_c': old.get('supply_c'),
+                          'thermal_valid': thermal is not None, 'thermal_extracted_kwh': 0.0}
     elif old.get('active') is True and old.get('start') is not None:
         start = dict(old['start'])
         start['energy_valid'] = (start['energy_valid'] and boundary_confirmed is True
                                  and _delta(old.get('electric_kwh'), energy) is not None)
+        loss = negative_heat_kwh(old.get('thermal_w'), thermal, stamp-old['timestamp'])
+        start['thermal_valid'] = start['thermal_valid'] and loss is not None
+        if start['thermal_valid']:
+            start['thermal_extracted_kwh'] += loss
         if active:
             if supply is not None:
                 prior = start['supply_min_c']
@@ -56,6 +66,9 @@ def observe(previous, sample, *, max_gap=90, boundary_confirmed=False):
             event = {'start': start['timestamp'], 'end': stamp, 'duration_s': stamp-start['timestamp'],
                      'electric_kwh': _delta(start['electric_kwh'], energy) if start['energy_valid'] else None,
                      'observed_supply_drop_c': initial-minimum if initial is not None and minimum is not None else None,
+                     'pre_defrost_supply_c': start['pre_defrost_supply_c'],
+                     'supply_end_c': supply,
+                     'thermal_extracted_kwh': start['thermal_extracted_kwh'] if start['thermal_valid'] else None,
                      'sampled_estimate': True}
             return state, event
     return state, None
