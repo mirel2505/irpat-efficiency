@@ -60,7 +60,12 @@ async def test_journal_profile_survive_reload(hass: HomeAssistant, hass_ws_clien
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done()
     client = await hass_ws_client(hass)
-    sequence = 0
+    from custom_components.irpat_efficiency.panel import _installed_version
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/overview"})
+    version_reply = await client.receive_json()
+    assert version_reply["success"], version_reply
+    assert version_reply["result"][0]["integration_version"] == await hass.async_add_executor_job(_installed_version)
+    sequence = 1
 
     async def call(command, **fields):
         nonlocal sequence

@@ -2,6 +2,7 @@
 from pathlib import Path
 import asyncio
 import hashlib
+import json
 from copy import deepcopy
 import logging
 
@@ -33,10 +34,15 @@ _LOGGER = logging.getLogger(__name__)
 PANEL_PATH = "irpat-efficiency"
 ASSET_URL = "/irpat_efficiency_assets/panel.js"
 ASSET_FILE = Path(__file__).parent / "frontend" / "panel.js"
+MANIFEST_FILE = Path(__file__).parent / "manifest.json"
 
 
 def _asset_digest():
     return hashlib.sha256(ASSET_FILE.read_bytes()).hexdigest()[:16]
+
+
+def _installed_version():
+    return json.loads(MANIFEST_FILE.read_text(encoding="utf-8"))["version"]
 
 
 @websocket_api.websocket_command({
@@ -117,6 +123,7 @@ def ws_overview(hass, connection, msg):
                 binding, state.state if state else None,
                 reported.timestamp() if reported else None, dt_util.utcnow().timestamp())
         overview.append({"entry_id": entry.entry_id, "name": entry.title, "topology": topology, "revision": revision(entry),
+                         "integration_version": hass.data[DOMAIN].get("integration_version"),
                          "outdoor": history.outdoor_overview(topology) if history else None,
                          "balance_advice": history.advice(topology, journal.entries, journal.reviews) if history and journal else {},
                          "adjustment_reviews": deepcopy(journal.reviews[-30:]) if journal else [],
@@ -524,6 +531,7 @@ async def async_register(hass):
     runtime = hass.data[DOMAIN]
     if not runtime.get("static_registered"):
         digest = await hass.async_add_executor_job(_asset_digest)
+        runtime["integration_version"] = await hass.async_add_executor_job(_installed_version)
         runtime["panel_asset_url"] = f"/irpat_efficiency_assets/{digest}/panel.js"
         await hass.http.async_register_static_paths([
             StaticPathConfig(runtime["panel_asset_url"], str(ASSET_FILE), False)
