@@ -18,6 +18,7 @@ from .history_persistence import current_series, save_sample
 from .temperature_reader import MAX_REPORT_AGE_SECONDS, read_rooms, read_binding
 from .topology import empty_topology
 from .temperature import summarize_room
+from .local_alerts import AlertState, message as alert_message
 from .zone_analysis import zone_diagnostics
 from .thermal_review import zone_weather
 from .balance_advice import recommendations
@@ -36,6 +37,7 @@ class RoomHistory:
         self.store = Store(hass, 1, storage_key(entry, "history"))
         self.data = {}
         self.daily_archive = {}
+        self.alerts = AlertState()
         self._cancel = None
         self._lock = asyncio.Lock()
         self._closed = False
@@ -133,6 +135,25 @@ class RoomHistory:
             except Exception:
                 self.save_failed = True
                 _LOGGER.exception("Could not persist room history")
+            if self.entry.options.get("local_alerts") is True:
+                try:
+                    self.notify_local(topology, rooms)
+                except Exception:
+                    _LOGGER.exception("Could not update local informational alerts")
+            else:
+                self.alerts = AlertState()
+
+    def notify_local(self, topology, rooms):
+        from homeassistant.components import persistent_notification
+        runtime = self.hass.data.get(DOMAIN, {})
+        journal = runtime.get("journals", {}).get(self.entry.entry_id)
+        advice = self.advice(topology, journal.entries, journal.reviews) if journal and not self.save_failed else {}
+        alerts = self.alerts.advance(rooms, advice)
+        ro = getattr(self.hass.config, "language", "").startswith("ro")
+        for kind,count in alerts.items():
+            if count:
+                persistent_notification.async_create(self.hass, alert_message(count,kind,ro),
+                    "THERMELYVO", f"irpat_efficiency_{self.entry.entry_id}_{kind}")
 
     def overview(self, topology):
         now = dt_util.utcnow().timestamp()

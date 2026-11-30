@@ -49,3 +49,11 @@ Energy page shows W/m² (measured and calculated heat separate, signed values)
 and observed electric kWh/m² with coverage. Current area is the denominator,
 not reconstructed historical area or design heat demand. Hybrid source areas
 may overlap and must not be added.
+
+## Increment 6 — optional local notifications
+Default off, administrator-controlled independent config option (does not change
+temperature epoch). Native persistent HA notifications for two consecutive
+bad room sensor samples and transition from collecting/settling/insufficient
+data to eligible advice. Stable notification IDs and runtime deduplication;
+restart can notify again if a failure persists. No phone push, no safety
+alarms, no equipment commands. User must review conditions before adjustment.

@@ -113,6 +113,7 @@ async def test_non_admin_cannot_read_or_modify(hass: HomeAssistant, hass_ws_clie
          "manifold_id": "unknown", "readings": {"unknown": 1}, "phase": "observation"},
     ]
     commands.extend([
+        {"type": f"{DOMAIN}/local_alerts", "entry_id": entry.entry_id, "revision":"invalid", "previous":False, "enabled":True},
         {"type": f"{DOMAIN}/hybrid_cost", "entry_id": entry.entry_id, "revision": "invalid",
          "heat_pump_id":"x", "fuel_source_id":"y", "fields":{}},
         {"type": f"{DOMAIN}/room_chart", "entry_id": entry.entry_id, "revision":"invalid",
@@ -229,3 +230,26 @@ async def test_hybrid_cost_scenario_is_read_only(hass, hass_ws_client, enable_cu
     assert reply["success"], reply
     assert abs(reply["result"]["hp_per_kwh_heat"]-.4)<1e-9
     assert revision(entry)==before
+
+
+async def test_local_alerts_opt_in_preserves_topology_revision(hass, hass_ws_client, enable_custom_integrations):
+    from custom_components.irpat_efficiency.dashboard_config import revision
+    t=empty_topology()
+    entry=MockConfigEntry(domain=DOMAIN,title="Local alerts",data={},options={"topology":t})
+    entry.add_to_hass(hass)
+    assert await async_setup_component(hass,DOMAIN,{})
+    await hass.async_block_till_done()
+    client=await hass_ws_client(hass)
+    before=revision(entry)
+    assert not entry.options.get("local_alerts")
+    await client.send_json({"id":1,"type":f"{DOMAIN}/local_alerts","entry_id":entry.entry_id,
+                            "revision":before,"previous":False,"enabled":True})
+    reply=await client.receive_json()
+    assert reply["success"], reply
+    assert reply["result"]["enabled"] is True
+    assert revision(entry)==before
+    await client.send_json({"id":2,"type":f"{DOMAIN}/local_alerts","entry_id":entry.entry_id,
+                            "revision":before,"previous":False,"enabled":False})
+    reply=await client.receive_json()
+    assert not reply["success"]
+    assert entry.options["local_alerts"] is True

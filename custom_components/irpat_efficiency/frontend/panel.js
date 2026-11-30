@@ -855,6 +855,28 @@ class IrpatEfficiencyPanel extends HTMLElement {
     return detail;
   }
 
+  alertSettings(entry) {
+    const box=this.node("section",undefined,"card");
+    box.append(this.node("h2",this.t("Notificări locale","Local notifications")));
+    box.append(this.node("p",this.t("Opțional: notificări persistente în HA pentru senzori de cameră indisponibili și trecerea la analiza eligibilă după colectare/stabilizare. Nu sunt notificări push și nu înlocuiesc alarmele de siguranță.","Optional persistent HA notifications for unavailable room sensors and transition to eligible advice after collection/settling. Not push notifications or safety alarms."),"muted"));
+    const label=this.node("label",this.t("Activează notificările","Enable notifications")),flag=this.node("input");
+    flag.type="checkbox";flag.checked=entry.local_alerts===true;label.prepend(flag);box.append(label);
+    const save=this.node("button",this.t("Salvează notificările","Save notifications"));save.type="button";box.append(save);
+    const status=this.node("p",undefined,"muted");box.append(status);
+    save.addEventListener("click",async()=>{
+      if(this.busy||this.setupBusy||this.journalSaving)return;
+      this.journalSaving=true;save.disabled=true;flag.disabled=true;
+      try{
+        const r=await this._hass.callWS({type:"irpat_efficiency/local_alerts",entry_id:entry.entry_id,
+            revision:entry.revision,previous:entry.local_alerts===true,enabled:flag.checked});
+        entry.local_alerts=r.enabled;flag.checked=r.enabled;
+        status.textContent=this.t("Setare salvată.","Setting saved.");
+      }catch(e){status.textContent=this.t("Salvarea nu a fost confirmată. Actualizează pagina.","Save not confirmed. Refresh the page.");}
+      finally{this.journalSaving=false;save.disabled=false;flag.disabled=false;}
+    });
+    return box;
+  }
+
   areaMetrics(entry) {
     const rows=entry.area_metrics||{};
     if(!Object.keys(rows).length)return this.node("div");
@@ -2068,7 +2090,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         continue;
       }
       if(this.dashboardPage==="analysis"){
-        main.append(this.liveDiagnostics(entry),this.defrostHistory(entry),this.modeHistory(entry));
+        main.append(this.liveDiagnostics(entry),this.defrostHistory(entry),this.modeHistory(entry),this.alertSettings(entry));
         if(this.viewMode==="expert")main.append(grid,this.thermalDiagnostics(entry),this.weatherObservations(entry),this.inertiaReview(entry),this.buildingReports(entry),this.exportData(entry));
         else main.append(this.node("p",this.t("Activează Expert pentru analiza curbei meteo, inerției, rapoarte și export.","Select Expert for weather curve, inertia, reports and export."),"page-intro"));
         continue;

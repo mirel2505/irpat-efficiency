@@ -128,6 +128,7 @@ def ws_overview(hass, connection, msg):
         live = live_diagnostics(topology, telemetry, rooms, dt_util.utcnow().timestamp())
         overview.append({"entry_id": entry.entry_id, "name": entry.title, "topology": topology, "revision": revision(entry),
                          "integration_version": hass.data[DOMAIN].get("integration_version"),
+                         "local_alerts": entry.options.get("local_alerts") is True,
                          "outdoor": history.outdoor_overview(topology) if history else None,
                          "balance_advice": history.advice(topology, journal.entries, journal.reviews) if history and journal else {},
                          "adjustment_reviews": deepcopy(journal.reviews[-30:]) if journal else [],
@@ -636,6 +637,29 @@ def ws_hybrid_cost(hass, connection, msg):
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/local_alerts",
+    vol.Required("entry_id"): str,
+    vol.Required("revision"): str,
+    vol.Required("enabled"): bool,
+    vol.Required("previous"): bool,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_local_alerts(hass, connection, msg):
+    runtime = hass.data.get(DOMAIN, {})
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or entry.entry_id not in runtime.get("active_entries", set()):
+        connection.send_error(msg["id"], "invalid_reference", "No active installation")
+        return
+    async with runtime.setdefault("draft_locks", {}).setdefault(entry.entry_id, asyncio.Lock()):
+        if revision(entry) != msg["revision"] or (entry.options.get("local_alerts") is True) != msg["previous"]:
+            connection.send_error(msg["id"], "configuration_changed", "Refresh configuration")
+            return
+        hass.config_entries.async_update_entry(entry, options={**entry.options, "local_alerts":msg["enabled"]})
+        connection.send_result(msg["id"], {"enabled": entry.options.get("local_alerts") is True})
+
+
 async def async_register(hass):
     """Register the API and static asset once per HA runtime."""
     runtime = hass.data[DOMAIN]
@@ -661,6 +685,7 @@ async def async_register(hass):
         websocket_api.async_register_command(hass, ws_manual_energy)
         websocket_api.async_register_command(hass, ws_room_chart)
         websocket_api.async_register_command(hass, ws_hybrid_cost)
+        websocket_api.async_register_command(hass, ws_local_alerts)
         websocket_api.async_register_command(hass, ws_report_capture)
         websocket_api.async_register_command(hass, ws_report_compare)
         websocket_api.async_register_command(hass, ws_export_data)
