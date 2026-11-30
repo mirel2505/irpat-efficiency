@@ -35,3 +35,18 @@ Previously reviewed comparable steps are summarized descriptively, not prescribe
 The UI shows up to 30 saved reviews; the journal retains all committed reviews.
 No device calls or automatic reversal. Further work: validated quantitative
 proposal and operating/minimum-flow limits, dedicated real Core and browser tests.
+
+## Checkpoint 3 – quantitative manual trial
+Single direct source, manifold and heating zone only. No hybrid/coupled circuit
+proposal. Requires explicit user-confirmed equipment/circuit min and max flow,
+a complete fresh manual observation (15 minutes) and synchronized source-flow
+telemetry (within five minutes). Two independent kept improved reviews in same
+configuration epoch and direction, comparable weather and flow are required;
+conflicting comparable reviews block. Trial uses the smallest observed effective
+step, capped at 0.2 L/min, 10% of current loop flow and half the remaining
+error above 0.3 C using the largest observed relative response/flow. Round down
+to 0.05 L/min. Source scenario assumes unchanged other loops, uses reserve
+max(0.5 L/min, 10% of minimum source flow); it is not a hydraulic prediction or
+guarantee. No exact advice for cold start, multiple sources, missing limits or
+unconfirmed conditions. All thresholds are provisional. The admin-only endpoint
+is read-only. Remeasure actual flows immediately, log before/after, then settle.

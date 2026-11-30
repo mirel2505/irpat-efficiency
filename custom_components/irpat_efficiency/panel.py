@@ -24,6 +24,7 @@ from .profile_review import review_profile
 from .thermal_review import review_curve, review_inertia
 from .balance_advice import recommendations
 from .adjustment_memory import DECISIONS
+from .flow_trial import trial_candidate
 from .data_export import CSV_SECTIONS, capture as capture_export, serialize as serialize_export
 
 _LOGGER = logging.getLogger(__name__)
@@ -480,6 +481,40 @@ async def ws_adjustment_review(hass, connection, msg):
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/flow_trial",
+    vol.Required("entry_id"): str,
+    vol.Required("zone_id"): str,
+    vol.Required("room_id"): str,
+    vol.Required("revision"): str,
+    vol.Required("source_min"): vol.Any(int, float),
+    vol.Required("source_max"): vol.Any(int, float),
+    vol.Required("loop_min"): vol.Any(int, float),
+    vol.Required("loop_max"): vol.Any(int, float),
+    vol.Required("confirmed"): bool,
+})
+@websocket_api.require_admin
+@callback
+def ws_flow_trial(hass, connection, msg):
+    """Recompute one advisory trial using fresh observations; never write."""
+    try:
+        topology, history, journal = _thermal_review_inputs(hass, msg["entry_id"])
+        entry = hass.config_entries.async_get_entry(msg["entry_id"])
+        if msg["revision"] != revision(entry):
+            raise ValueError("configuration_changed")
+        now = dt_util.utcnow().timestamp()
+        result = trial_candidate(
+            topology, recommendations(topology, history.data, now, journal.entries,
+                                      history.configuration_since, journal.reviews),
+            journal.reviews, history.configuration_since, journal.entries,
+            read_telemetry(hass, topology), now, msg["zone_id"], msg["room_id"],
+            **{key: msg[key] for key in ("source_min", "source_max", "loop_min", "loop_max", "confirmed")})
+    except (ValueError, KeyError, TypeError) as exc:
+        connection.send_error(msg["id"], "invalid_review", str(exc))
+        return
+    connection.send_result(msg["id"], result)
+
+
 async def async_register(hass):
     """Register the API and static asset once per HA runtime."""
     runtime = hass.data[DOMAIN]
@@ -496,6 +531,7 @@ async def async_register(hass):
         websocket_api.async_register_command(hass, ws_overview)
         websocket_api.async_register_command(hass, ws_journal_append)
         websocket_api.async_register_command(hass, ws_adjustment_review)
+        websocket_api.async_register_command(hass, ws_flow_trial)
         websocket_api.async_register_command(hass, ws_profile_create)
         websocket_api.async_register_command(hass, ws_profile_review)
         websocket_api.async_register_command(hass, ws_curve_review)

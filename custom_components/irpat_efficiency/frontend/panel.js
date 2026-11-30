@@ -907,6 +907,11 @@ class IrpatEfficiencyPanel extends HTMLElement {
             text.append(this.node("small",this.t("Reglaje comparabile revizuite: ","Comparable reviewed adjustments: ")+m.reviewed_count+" · "+this.t("îmbunătățite: ","improved: ")+m.improved_kept_count,"muted"));
             if(m.consistent && Number.isFinite(m.median_observed_step_lmin))text.append(this.node("small",this.t("Pas median observat (nu recomandare): ","Historical median step (not a recommendation): ")+m.median_observed_step_lmin.toFixed(2)+" L/min","muted"));
           }
+          if(r.learning?.consistent && r.circuits.length===1 && a.adjustment_effect?.saved_review?.decision==="keep" && a.adjustment_effect?.outcome==="improved"){
+            const simple=entry.topology.sources.length===1 && entry.topology.manifolds.length===1 && entry.topology.zones.length===1;
+            if(simple)text.append(this.flowTrialForm(entry,id,rid));
+            else text.append(this.node("small",this.t("Propunerea cantitativă nu este disponibilă pentru sisteme hibride sau mai multe distribuitoare.","Quantitative trials are unavailable for hybrid or multi-manifold systems."),"muted"));
+          }
           line.append(text);zone.append(line);
         }
         const effect=a.adjustment_effect;
@@ -965,6 +970,42 @@ class IrpatEfficiencyPanel extends HTMLElement {
       box.append(memory);
     }
     return box;
+  }
+
+  flowTrialForm(entry,zoneId,roomId) {
+    const box=this.node("details",undefined,"balance-form journal");
+    box.append(this.node("summary",this.t("Calculează un reglaj de probă","Calculate a trial adjustment")));
+    box.append(this.node("p",this.t("Salvează mai întâi o observație completă, recentă, a tuturor debitmetrelor. Introdu limitele confirmate pentru sursă și circuit, în L/min. Nu ghici valorile.","First save a recent, complete manifold observation. Enter verified source and circuit limits in L/min. Do not guess values.")));
+    const form=this.node("form");
+    const fields={source_min:this.t("Debit minim sursă","Minimum source flow"),source_max:this.t("Debit maxim sursă","Maximum source flow"),loop_min:this.t("Debit minim circuit","Minimum loop flow"),loop_max:this.t("Debit maxim circuit","Maximum loop flow")};
+    const inputs={};
+    for(const [key,caption] of Object.entries(fields)){
+      const label=this.node("label",caption+" (L/min)");
+      const input=this.node("input");input.type="number";input.min="0.01";input.step="any";input.required=true;
+      label.append(input);form.append(label);inputs[key]=input;
+    }
+    const cb=this.node("input");cb.type="checkbox";cb.required=true;
+    const label=this.node("label",this.t("Confirm sistem direct, încălzire stabilă, fără bypass sau amestec, limitele și măsurătorile verificate și fără alte reglaje planificate simultan.","I confirm a direct system, stable heating, no bypass or mixing, verified limits and readings, and no simultaneous adjustments."));
+    label.prepend(cb);form.append(label);
+    const button=this.node("button",this.t("Calculează","Calculate"));button.type="submit";
+    const output=this.node("div",undefined,"journal-record");form.append(button,output);
+    const statuses={review_required:this.t("Confirmarea este necesară.","Confirmation required."),limits_required:this.t("Introdu limitele verificate.","Enter verified limits."),invalid_limits:this.t("Limitele introduse nu sunt valide.","Invalid limits."),unsupported_boundary:this.t("Sistemul nu este eligibil.","Unsupported hydraulic boundary."),advice_not_ready:this.t("Evaluarea termică nu permite încă acest reglaj.","Thermal evaluation does not permit this trial yet."),fresh_readings_required:this.t("Înregistrează toate debitmetrele ca observație în ultimele 15 minute.","Log every loop as an observation within the last 15 minutes."),source_flow_required:this.t("Senzorul debitului sursei lipsește sau nu este sincronizat.","Source flow sensor missing or not synchronized."),flow_boundary_mismatch:this.t("Debitul sursei diferă prea mult de suma circuitelor.","Source flow differs too much from loop sum."),outside_limits:this.t("Debitul actual nu are rezervă suficientă față de limite.","Current flow has insufficient headroom."),conflicting_history:this.t("Reglajele anterioare au rezultate contradictorii.","Prior adjustments have conflicting outcomes."),learning_required:this.t("Sunt necesare două reglaje reușite la debite și vreme comparabile.","Two successful trials at comparable flow and weather are required."),step_too_small:this.t("Pasul calculat este prea mic pentru o propunere.","Calculated step is too small for a trial.")};
+    form.addEventListener("input",()=>output.replaceChildren());
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(this.busy||this.journalSaving||!cb.checked||!this._hass)return;
+      const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,Number(v.value)]));
+      this.journalSaving=true;button.disabled=true;output.replaceChildren();
+      try{
+        const r=await this._hass.callWS({type:"irpat_efficiency/flow_trial",entry_id:entry.entry_id,zone_id:zoneId,room_id:roomId,revision:entry.revision,confirmed:true,...values});
+        if(r.status!=="manual_trial"){output.append(this.node("p",statuses[r.status]||this.t("Propunere indisponibilă.","Trial unavailable.")));return;}
+        output.append(this.node("strong",this.t("Reglaj de probă: ","Trial adjustment: ")+r.current_lmin.toFixed(2)+" → "+r.trial_lmin.toFixed(2)+" L/min ("+(r.change_lmin>0?"+":"")+r.change_lmin.toFixed(2)+")"));
+        output.append(this.node("p",this.t("Scenariu debit sursă (nu predicție): ","Source flow scenario (not a prediction): ")+r.source_scenario_lmin.toFixed(2)+" L/min"));
+        output.append(this.node("small",this.t("Valabil doar pentru citirile curente. Modifică cel mult un circuit; verifică imediat debitul real al sursei și toate debitmetrele, respectă limitele și înregistrează înainte/după. Nu există garanție a debitului sau a rezultatului termic.","Valid only for current readings. Change at most one loop; immediately recheck actual source flow and all meters, follow limits and log before/after. No guarantee of flow or thermal outcome."),"muted"));
+      }catch(e){output.append(this.node("p",this.t("Calcul indisponibil. Reîncarcă datele și verifică configurația.","Calculation unavailable. Refresh data and check configuration.")));}
+      finally{this.journalSaving=false;button.disabled=false;}
+    });
+    box.append(form);return box;
   }
 
   async openSetup(entry) {
