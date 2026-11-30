@@ -43,3 +43,24 @@ def scenario(topology, hp_id, fuel_id, fields):
             "difference_per_kwh_heat":abs(delta),
             "lower_cost":"equal" if abs(delta)<1e-9 else "heat_pump" if delta>0 else "fuel",
             "basis":"declared_scenario", "advisory_only":True}
+
+
+def observed_hp_cost(source, period):
+    """Use matched heating subset only; never compare it as full-period COP."""
+    m = period.get("modes", {}).get("heating", {})
+    q, e, coverage = m.get("thermal_kwh"), m.get("electric_kwh"), m.get("coverage")
+    tariff, currency = source.get("tariff"), source.get("currency")
+    if (period.get("status") == "shared_meter" or not finite(q, 1e-9)
+            or not finite(e, 1e-9) or not finite(coverage, 1e-9, 1)):
+        return None
+    return {"cop":q/e, "thermal_kwh":q, "electric_kwh":e,
+            "coverage":coverage, "cost_per_kwh_heat":tariff*e/q
+            if finite(tariff,0,100000) and currency in ("RON","EUR") else None,
+            "currency":currency if currency in ("RON","EUR") else None,
+            "basis":"matched_heating_subset_current_tariff"}
+
+
+def observed_overview(topology, energy):
+    return {s["id"]: {key: result for key, row in energy.get(s["id"], {}).items()
+                      if (result := observed_hp_cost(s, row)) is not None}
+            for s in topology["sources"] if s["source_type"] == "heat_pump"}

@@ -834,6 +834,20 @@ class IrpatEfficiencyPanel extends HTMLElement {
     const box=this.node("section",undefined,"card");
     box.append(this.node("h2",this.t("Costuri sistem hibrid","Hybrid system costs")));
     box.append(this.node("small",this.t("Compară costul variabil pentru 1 kWh termic util, fără a comanda echipamentele. Valorile sunt ipoteze, nu facturi sau măsurători ale randamentului.","Compare variable cost for 1 useful thermal kWh, without controlling equipment. Values are assumptions, not bills or efficiency measurements."),"muted"));
+    const observed=this.node("details",undefined,"journal");
+    observed.append(this.node("summary",this.t("Cost observat PDC (date parțiale)","Observed heat pump cost (partial data)")));
+    const hpIds=[...new Set(pairs.map(p=>p.heat_pump_id))];
+    for(const id of hpIds){
+      const hp=entry.topology.sources.find(s=>s.id===id),r=entry.hybrid_observed?.[id]?.monthly;
+      observed.append(this.node("strong",hp.name+" · "+this.t("Luna curentă","This month")));
+      if(!r){observed.append(this.node("p",this.t("Nu există încă intervale eligibile de încălzire cu energie asociată.","No eligible matched heating intervals yet."),"muted"));continue;}
+      const g=this.node("div",undefined,"grid");
+      g.append(this.card(this.t("Raport Q/E parțial","Partial Q/E ratio"),r.cop.toFixed(2)),
+        this.card(this.t("Cost la tariful actual","Cost at current tariff"),r.cost_per_kwh_heat==null?"—":r.cost_per_kwh_heat.toFixed(3)+" "+r.currency+"/kWh"),
+        this.card(this.t("Acoperire calendaristică","Calendar coverage"),(r.coverage*100).toFixed(1)+"%"));
+      observed.append(g,this.node("small",r.thermal_kwh.toFixed(2)+" kWh "+this.t("termic","heat")+" / "+r.electric_kwh.toFixed(2)+" kWh "+this.t("electric asociat","matched electricity"),"muted"));
+    }
+    observed.append(this.node("p",this.t("Numai intervalele eligibile de încălzire. Nu reprezintă COP integral, factură sau comparație măsurată cu centrala; nu se adună la consumul total.","Eligible heating intervals only. Not a full-period COP, bill or measured boiler comparison; do not add to total energy."),"muted"));box.append(observed);
     const detail=this.node("details",undefined,"journal");detail.append(this.node("summary",this.t("Calculator cost PDC / centrală","Heat pump / boiler cost calculator")));
     const form=this.node("form",undefined,"balance-form");detail.append(form);box.append(detail);
     const sources=new Map(entry.topology.sources.map(s=>[s.id,s]));

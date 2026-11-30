@@ -19,7 +19,7 @@ from .temperature_reader import read_rooms
 from .telemetry_reader import read_telemetry
 from .live_diagnostics import live_diagnostics
 from .fuel_economics import economic_overview
-from .hybrid_cost import candidate_pairs, scenario as hybrid_scenario
+from .hybrid_cost import candidate_pairs, scenario as hybrid_scenario, observed_overview
 from .operation_mode import classify_mode
 from .report_inputs import prepare_capture
 from .profile_review import review_profile
@@ -123,6 +123,7 @@ def ws_overview(hass, connection, msg):
             modes[source["id"]] = classify_mode(
                 binding, state.state if state else None,
                 reported.timestamp() if reported else None, dt_util.utcnow().timestamp())
+        energy_history = energy.overview(topology, telemetry) if energy else {}
         overview.append({"entry_id": entry.entry_id, "name": entry.title, "topology": topology, "revision": revision(entry),
                          "integration_version": hass.data[DOMAIN].get("integration_version"),
                          "outdoor": history.outdoor_overview(topology) if history else None,
@@ -138,7 +139,8 @@ def ws_overview(hass, connection, msg):
                          "building_reports": {k:v for k,v in reports.overview().items() if k != "manual_energy"} if reports else {},
                          "manual_energy": reports.manual_energy() if reports else None,
                          "manual_energy_today": dt_util.now().date().isoformat(),
-                         "energy_history": energy.overview(topology, telemetry) if energy else {},
+                         "energy_history": energy_history,
+                         "hybrid_observed": observed_overview(topology, energy_history) if energy and not energy.save_failed else {},
                          "energy_daily": energy.daily_overview(topology, telemetry) if energy else {},
                          "energy_save_failed": energy.save_failed if energy else False,
                          "fuel_history": energy.fuel.overview(topology, dt_util.utcnow().timestamp(), dt_util.get_time_zone(hass.config.time_zone)) if energy and dt_util.get_time_zone(hass.config.time_zone) else {},

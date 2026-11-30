@@ -20,7 +20,8 @@ FIXTURE = {
                    "heating_target_c": 22, "cooling_target_c": 25}],
         "manifolds": [{"id": "m", "name": "Manifold", "floor_id": "f", "zone_id": "z"}],
         "circuits": [{"id": "c", "name": "Loop", "position": 1, "room_id": "r", "manifold_id": "m"}],
-        "sources": [{"id": "s", "name": "Heat pump", "source_type": "heat_pump"}],
+        "sources": [{"id": "s", "name": "Heat pump", "source_type": "heat_pump","zone_ids":["z"]},
+                    {"id":"b","name":"Boiler","source_type":"gas","zone_ids":["z"]}],
         "outdoor_entity_id": "sensor.test_outdoor",
     },
     "room_temperatures": {"r": {
@@ -49,6 +50,8 @@ FIXTURE = {
                            "pending_count": 0, "save_failed": False}},
     "thermal_diagnostics": {}, "history": {}, "building_reports": {},
     "weather_observations": {},
+    "hybrid_pairs":[{"heat_pump_id":"s","fuel_source_id":"b","zone_ids":["z"]}],
+    "hybrid_observed":{"s":{"monthly":{"cop":3,"thermal_kwh":30,"electric_kwh":10,"coverage":.1,"cost_per_kwh_heat":.4,"currency":"RON"}}},
     "manual_energy": {"records": [], "revision": "empty"}, "manual_energy_today": "2026-11-30",
 }
 
@@ -80,6 +83,7 @@ MOCK = """({entry, language}) => {
           if(request.action==='delete')entry.manual_energy.records=entry.manual_energy.records.filter(r=>r.id!==request.record_id);
           entry.manual_energy.revision+='-saved';
           return structuredClone(entry.manual_energy);
+        case 'irpat_efficiency/hybrid_cost': return {currency:'RON',hp_per_kwh_heat:.4,fuel_per_kwh_heat:.456,break_even_cop:2.63,lower_cost:'heat_pump'};
         case 'irpat_efficiency/profile_review':
           return {rows:[{position:1,name:'Loop',reference_lmin:1.2,
                          observed_lmin:0,difference_lmin:-1.2}]};
@@ -138,6 +142,21 @@ def run_case(browser, language, width, dark):
     expect(panel.get_by_text("Bedroom <script>not markup</script>", exact=True).first).to_be_visible()
     assert panel.locator("script").count() == 0
     expect(panel.get_by_role("button", name=word("Simplu","Simple"), exact=True)).to_have_attribute("aria-pressed","true")
+    hybrid=panel.locator("section.card").filter(has=page.get_by_role("heading",name=word("Costuri sistem hibrid","Hybrid system costs"),exact=True))
+    hybrid.get_by_text(word("Calculator cost PDC / centrală","Heat pump / boiler cost calculator"),exact=True).click()
+    hybrid.get_by_label(word("Monedă comună","Common currency"),exact=True).select_option("RON")
+    hybrid.get_by_label(word("Preț electricitate / kWh","Electricity price / kWh"),exact=True).fill("1.2")
+    hybrid.get_by_label(word("COP estimat PDC","Assumed heat pump COP"),exact=True).fill("3")
+    hybrid.get_by_label(word("Preț combustibil / unitate","Fuel price / unit"),exact=True).fill("3")
+    hybrid.get_by_label(word("Unitate combustibil","Fuel unit"),exact=True).select_option("L")
+    hybrid.get_by_label(word("Energie combustibil (kWh/unitate)","Fuel energy (kWh/unit)"),exact=True).fill("7.5")
+    hybrid.get_by_label(word("Baza energiei și randamentului","Energy and efficiency basis"),exact=True).select_option("HHV")
+    hybrid.get_by_label(word("Randament centrală (%)","Boiler efficiency (%)"),exact=True).fill("90")
+    hybrid.get_by_label(word("Electricitate auxiliară (kWh electric/kWh termic)","Auxiliary electricity (electric kWh/thermal kWh)"),exact=True).fill("0.01")
+    hybrid.get_by_role("button",name=word("Compară costurile","Compare costs"),exact=True).click()
+    expect(hybrid.get_by_text("0.400 RON/kWh",exact=True).last).to_be_visible()
+    assert page.evaluate("window.requests.find(r=>r.type==='irpat_efficiency/hybrid_cost').fields.fuel_kwh_per_unit")==7.5
+    hybrid.get_by_text(word("Calculator cost PDC / centrală","Heat pump / boiler cost calculator"),exact=True).click()
     manual = panel.locator("section.card").filter(has=page.get_by_role("heading",name=word("Consum și cheltuieli manuale","Manual consumption and expenses"),exact=True))
     manual.get_by_text(word("Adaugă o înregistrare","Add record"),exact=True).click()
     manual.get_by_label(word("Sursă de căldură","Heat source"),exact=True).select_option("s")
@@ -222,7 +241,7 @@ def run_case(browser, language, width, dark):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "Page has horizontal overflow"
     assert not errors, errors
     assert set(page.evaluate("window.requests.map(r=>r.type)")) <= {
-        "irpat_efficiency/overview", "irpat_efficiency/journal_append", "irpat_efficiency/manual_energy", "irpat_efficiency/room_chart",
+        "irpat_efficiency/overview", "irpat_efficiency/journal_append", "irpat_efficiency/manual_energy", "irpat_efficiency/room_chart", "irpat_efficiency/hybrid_cost",
         "irpat_efficiency/profile_review", "irpat_efficiency/export_data",
         "irpat_efficiency/configuration", "irpat_efficiency/configuration_action"}
     context.close()

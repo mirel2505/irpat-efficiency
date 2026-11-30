@@ -34,3 +34,15 @@ class HybridCostTests(unittest.TestCase):
         self.assertEqual(candidate_pairs(self.t),[])
         with self.assertRaises(ValueError):
             self.run_case()
+
+
+    def test_matched_subset_only(self):
+        from custom_components.irpat_efficiency.hybrid_cost import observed_hp_cost
+        source={"tariff":1.2,"currency":"RON"}
+        row={"status":"partial","electric_kwh":80,"modes":{"heating":{"thermal_kwh":30,"electric_kwh":10,"coverage":.1}}}
+        result=observed_hp_cost(source,row)
+        self.assertEqual(result["cop"],3)
+        self.assertAlmostEqual(result["cost_per_kwh_heat"],.4)
+        self.assertEqual(result["coverage"],.1)
+        self.assertIsNone(observed_hp_cost(source,dict(row,status="shared_meter")))
+        self.assertIsNone(observed_hp_cost(source,{}))

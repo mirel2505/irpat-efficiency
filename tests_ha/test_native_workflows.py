@@ -113,6 +113,10 @@ async def test_non_admin_cannot_read_or_modify(hass: HomeAssistant, hass_ws_clie
          "manifold_id": "unknown", "readings": {"unknown": 1}, "phase": "observation"},
     ]
     commands.extend([
+        {"type": f"{DOMAIN}/hybrid_cost", "entry_id": entry.entry_id, "revision": "invalid",
+         "heat_pump_id":"x", "fuel_source_id":"y", "fields":{}},
+        {"type": f"{DOMAIN}/room_chart", "entry_id": entry.entry_id, "revision":"invalid",
+         "room_id":"x", "hours":24,"mode":"heating"},
         {"type": f"{DOMAIN}/manual_energy", "entry_id": entry.entry_id,
          "action": "add", "revision": "invalid", "fields": {}},
         {"type": f"{DOMAIN}/adjustment_review", "entry_id": entry.entry_id,
@@ -203,3 +207,25 @@ async def test_manual_energy_persists_through_reload(hass, hass_ws_client, enabl
     assert reply["success"], reply
     row=reply["result"][0]["manual_energy"]["records"][0]
     assert row["quantity"]==250 and row["currency"]=="EUR"
+
+
+async def test_hybrid_cost_scenario_is_read_only(hass, hass_ws_client, enable_custom_integrations):
+    from custom_components.irpat_efficiency.dashboard_config import revision
+    t,z=add_item(empty_topology(),"zones","Heating")
+    t,hp=add_item(t,"sources","Heat pump",source_type="heat_pump",zone_ids=[z])
+    t,boiler=add_item(t,"sources","Boiler",source_type="gas",zone_ids=[z])
+    entry=MockConfigEntry(domain=DOMAIN,title="Hybrid",data={},options={"topology":t})
+    entry.add_to_hass(hass)
+    assert await async_setup_component(hass,DOMAIN,{})
+    await hass.async_block_till_done()
+    client=await hass_ws_client(hass)
+    before=revision(entry)
+    await client.send_json({"id":1,"type":f"{DOMAIN}/hybrid_cost","entry_id":entry.entry_id,
+        "revision":before,"heat_pump_id":hp,"fuel_source_id":boiler,
+        "fields":{"electric_tariff":1.2,"currency":"RON","cop":3,"fuel_tariff":3,
+                  "fuel_unit":"L","fuel_kwh_per_unit":7.5,"basis":"HHV",
+                  "efficiency_percent":90,"auxiliary_kwh_per_heat_kwh":.01}})
+    reply=await client.receive_json()
+    assert reply["success"], reply
+    assert abs(reply["result"]["hp_per_kwh_heat"]-.4)<1e-9
+    assert revision(entry)==before
