@@ -22,6 +22,8 @@ from .operation_mode import classify_mode
 from .report_inputs import prepare_capture
 from .profile_review import review_profile
 from .thermal_review import review_curve, review_inertia
+from .balance_advice import recommendations
+from .adjustment_memory import DECISIONS
 from .data_export import CSV_SECTIONS, capture as capture_export, serialize as serialize_export
 
 _LOGGER = logging.getLogger(__name__)
@@ -114,7 +116,8 @@ def ws_overview(hass, connection, msg):
                 reported.timestamp() if reported else None, dt_util.utcnow().timestamp())
         overview.append({"entry_id": entry.entry_id, "name": entry.title, "topology": topology, "revision": revision(entry),
                          "outdoor": history.outdoor_overview(topology) if history else None,
-                         "balance_advice": history.advice(topology, journal.entries) if history and journal else {},
+                         "balance_advice": history.advice(topology, journal.entries, journal.reviews) if history and journal else {},
+                         "adjustment_reviews": deepcopy(journal.reviews[-30:]) if journal else [],
                          "profiles": profiles.list_profiles() if profiles else [],
                          "defrost": monitor.overview(topology) if monitor else {},
                          "journal": journal.recent() if journal else [],
@@ -436,6 +439,47 @@ def ws_inertia_review(hass, connection, msg):
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/adjustment_review",
+    vol.Required("entry_id"): str,
+    vol.Required("zone_id"): str,
+    vol.Required("snapshot_id"): str,
+    vol.Required("revision"): str,
+    vol.Required("token"): vol.All(str, vol.Length(min=64, max=64)),
+    vol.Required("decision"): vol.In(DECISIONS),
+    vol.Required("confirmed"): bool,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_adjustment_review(hass, connection, msg):
+    """Store reviewed evidence only; no physical reversal."""
+    try:
+        topology, history, journal = _thermal_review_inputs(hass, msg["entry_id"])
+        entry = hass.config_entries.async_get_entry(msg["entry_id"])
+        epoch = history.configuration_since
+        now = dt_util.utcnow().timestamp()
+        def evaluate(entries):
+            if (msg["revision"] != revision(entry) or history.save_failed
+                    or history.configuration_since != epoch
+                    or history.configuration_hash != history.fingerprint(topology)):
+                raise ValueError("configuration_changed")
+            rows = recommendations(topology, history.data, now, entries, epoch)
+            effect = dict(rows.get(msg["zone_id"], {}).get("adjustment_effect", {}))
+            effect.pop("review_token", None)
+            return effect
+        result = await journal.async_review(
+            evaluate, snapshot_id=msg["snapshot_id"], token=msg["token"],
+            decision=msg["decision"], confirmed=msg["confirmed"], epoch=epoch, now=now)
+    except (ValueError, KeyError, TypeError) as exc:
+        connection.send_error(msg["id"], "invalid_review", str(exc))
+        return
+    except Exception:
+        _LOGGER.exception("Could not save adjustment review")
+        connection.send_error(msg["id"], "save_failed", "Review save failed")
+        return
+    connection.send_result(msg["id"], result)
+
+
 async def async_register(hass):
     """Register the API and static asset once per HA runtime."""
     runtime = hass.data[DOMAIN]
@@ -451,6 +495,7 @@ async def async_register(hass):
         websocket_api.async_register_command(hass, ws_configuration_action)
         websocket_api.async_register_command(hass, ws_overview)
         websocket_api.async_register_command(hass, ws_journal_append)
+        websocket_api.async_register_command(hass, ws_adjustment_review)
         websocket_api.async_register_command(hass, ws_profile_create)
         websocket_api.async_register_command(hass, ws_profile_review)
         websocket_api.async_register_command(hass, ws_curve_review)

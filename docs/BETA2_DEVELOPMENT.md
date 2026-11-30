@@ -23,3 +23,15 @@ reversal is prescribed.
 Remaining: persistent reviewed outcomes, explicit keep/revert workflow, multiple
 historical adjustments and quantitative adaptive proposals subject to validation,
 longer history, actual HA/browser and field testing. This branch is not a release.
+
+## Checkpoint 2 – durable review memory
+Administrator-only review endpoint recomputes the effect under the existing
+journal lock and validates the observed-effect token and configuration revision.
+A review stores evidence, epoch and a manual decision (keep, consider manual
+reversal, uncertain) in the same journal file, using save-before-publish.
+Existing journal files without reviews load unchanged; JSON export includes reviews.
+Only an explicitly kept, improved outcome permits repeating the same direction.
+Previously reviewed comparable steps are summarized descriptively, not prescribed.
+The UI shows up to 30 saved reviews; the journal retains all committed reviews.
+No device calls or automatic reversal. Further work: validated quantitative
+proposal and operating/minimum-flow limits, dedicated real Core and browser tests.

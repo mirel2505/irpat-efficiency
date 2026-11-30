@@ -902,6 +902,11 @@ class IrpatEfficiencyPanel extends HTMLElement {
           const locations=r.circuits.map(c=>(entry.topology.manifolds.find(m=>m.id===c.manifold_id)?.name||"")+" #"+c.position);
           text.append(this.node("small",locations.join(" · "),"muted"));
           if(r.effect_guard)text.append(this.node("small",this.t("Nu repeta și nu inversa reglajul înainte de verificarea efectului anterior.","Do not repeat or reverse the adjustment before reviewing its previous effect."),"muted"));
+          if(r.learning){
+            const m=r.learning;
+            text.append(this.node("small",this.t("Reglaje comparabile revizuite: ","Comparable reviewed adjustments: ")+m.reviewed_count+" · "+this.t("îmbunătățite: ","improved: ")+m.improved_kept_count,"muted"));
+            if(m.consistent && Number.isFinite(m.median_observed_step_lmin))text.append(this.node("small",this.t("Pas median observat (nu recomandare): ","Historical median step (not a recommendation): ")+m.median_observed_step_lmin.toFixed(2)+" L/min","muted"));
+          }
           line.append(text);zone.append(line);
         }
         const effect=a.adjustment_effect;
@@ -909,19 +914,55 @@ class IrpatEfficiencyPanel extends HTMLElement {
           const review=this.node("div",undefined,"journal-record");
           review.append(this.node("strong",this.t("Efectul ultimului reglaj","Effect of the last adjustment")+" · "+(names.get(effect.room_id)||effect.room_id)));
           const states={observed_effect:this.t("Observație neconfirmată; verifică ambele perioade de 24 h.","Unconfirmed observation; review both 24 h periods."),awaiting_effect:this.t("Așteptăm 48 h de stabilizare și 24 h de observație.","Waiting for 48 h settling and 24 h observation."),insufficient_effect_history:this.t("Istoric insuficient pentru evaluarea efectului.","Insufficient history to evaluate the effect."),effect_weather_not_comparable:this.t("Vremea nu este comparabilă între perioade.","Weather is not comparable between periods."),incomplete_flows:this.t("Lipsesc debite complete ale distribuitorului.","Complete manifold readings are missing."),overlapping_adjustments:this.t("Alte reglaje împiedică izolarea efectului.","Other adjustments prevent isolating the effect.")};
-          review.append(this.node("p",states[effect.status]||this.t("Efectul nu poate fi evaluat în siguranță.","Effect cannot be evaluated safely.")));
+          const decisions={keep:this.t("Păstrez reglajul","Keep setting"),consider_revert:this.t("Analizez revenirea manuală","Consider manual reversal"),uncertain:this.t("Rezultat incert","Uncertain result")};
+          review.append(this.node("p",effect.saved_review?this.t("Rezultat salvat: ","Saved review: ")+decisions[effect.saved_review.decision]:(states[effect.status]||this.t("Efectul nu poate fi evaluat în siguranță.","Effect cannot be evaluated safely."))));
           if(effect.flow)review.append(this.node("small",this.t("Debit înainte / după normalizat: ","Flow before / normalized after: ")+effect.flow.before_lmin.toFixed(2)+" / "+effect.flow.normalized_after_lmin.toFixed(2)+" L/min","muted"));
           if(effect.status==="observed_effect"){
             const outcomes={improved:this.t("Abatere redusă","Reduced deviation"),worsened:this.t("Abatere agravată sau răspuns invers","Worsened deviation or reverse response"),overshot:this.t("Țintă depășită","Target overshot"),inconclusive:this.t("Efect neconcludent","Inconclusive effect")};
             review.append(this.node("p",outcomes[effect.outcome]+" · "+effect.before_error_c.toFixed(2)+" → "+effect.after_error_c.toFixed(2)+" °C"));
             review.append(this.node("small",this.t("Exterior înainte / după: ","Outdoor before / after: ")+effect.outdoor_before_c.toFixed(1)+" / "+effect.outdoor_after_c.toFixed(1)+" °C · "+Math.round(effect.coverage*100)+"%","muted"));
             review.append(this.node("small",this.t("Nu dovedește cauzalitatea. Verifică regimul sursei, aporturile și ferestrele în ambele perioade.","Does not prove causality. Check source operation, heat gains and windows in both periods."),"muted"));
+            if(effect.saved_review?.decision==="consider_revert")review.append(this.node("p",this.t("Referința veche este informativă. Verifică debitul minim al sursei și măsoară toate circuitele; nu există revenire automată.","The old reference is informational. Check source minimum flow and remeasure all loops; no automatic reversal.")));
+            if(!effect.saved_review && effect.review_token){
+              const form=this.node("div",undefined,"balance-form");
+              const cb=this.node("input");cb.type="checkbox";
+              const label=this.node("label",this.t("Am verificat ambele intervale, încălzirea, lipsa altor reglaje și comparabilitatea debitelor.","I reviewed both intervals, heating, absence of other changes and flow comparability."));label.prepend(cb);
+              const select=this.node("select");
+              for(const [value,caption] of Object.entries(decisions)){const opt=this.node("option",caption);opt.value=value;select.append(opt);}
+              select.value="uncertain";
+              const msg=this.node("p",undefined,"muted");
+              const save=this.node("button",this.t("Salvează evaluarea","Save review"));save.type="button";save.disabled=true;
+              cb.addEventListener("change",()=>{save.disabled=!cb.checked||this.journalSaving;});
+              save.addEventListener("click",async()=>{
+                if(!cb.checked||this.journalSaving||this.busy||!this._hass)return;
+                this.journalSaving=true;save.disabled=true;
+                try{
+                  await this._hass.callWS({type:"irpat_efficiency/adjustment_review",entry_id:entry.entry_id,zone_id:id,snapshot_id:effect.snapshot_id,revision:entry.revision,token:effect.review_token,confirmed:true,decision:select.value});
+                }catch(e){msg.textContent=this.t("Evaluarea nu a fost confirmată. Reîncarcă pentru verificare.","Review not confirmed. Refresh to check.");return;}
+                finally{this.journalSaving=false;save.disabled=!cb.checked;}
+                await this.refresh();
+              });
+              form.append(label,select,save,msg);review.append(form);
+            }
           }
           zone.append(review);
         }
         zone.append(this.node("small",this.t("Ipoteze, nu valori de debit calculate. Verifică limitele producătorului și debitul minim total; modifică gradual un singur reglaj, înregistrează înainte/după și așteaptă stabilizarea.","Hypotheses, not calculated flow values. Check manufacturer limits and minimum total flow; change one adjustment gradually, log before/after and wait for stabilization."),"muted"));
       }
       box.append(zone);
+    }
+    if(entry.adjustment_reviews?.length){
+      const memory=this.node("details",undefined,"journal");
+      memory.append(this.node("summary",this.t("Istoricul evaluărilor salvate","Saved adjustment reviews")+" ("+entry.adjustment_reviews.length+")"));
+      const decisions={keep:this.t("Păstrat","Kept"),consider_revert:this.t("Revenire de analizat","Review reversal"),uncertain:this.t("Incert","Uncertain")};
+      for(const r of [...entry.adjustment_reviews].reverse()){
+        const line=this.node("div",undefined,"journal-record");
+        line.append(this.node("strong",(names.get(r.room_id)||r.room_id)+" · "+(decisions[r.decision]||r.decision)));
+        if(Number.isFinite(r.reviewed_at))line.append(this.node("small",new Date(r.reviewed_at*1000).toLocaleString(),"muted"));
+        if(Number.isFinite(r.effect?.before_error_c)&&Number.isFinite(r.effect?.after_error_c))line.append(this.node("p",this.t("Abatere înainte / după: ","Error before / after: ")+r.effect.before_error_c.toFixed(2)+" / "+r.effect.after_error_c.toFixed(2)+" °C"));
+        memory.append(line);
+      }
+      box.append(memory);
     }
     return box;
   }

@@ -50,9 +50,9 @@ class RoomHistory:
         return {mode: zone_diagnostics(topology, self.data, now, journal, since, mode)
                 for mode in ("heating", "cooling")}
 
-    def advice(self, topology, journal):
+    def advice(self, topology, journal, reviews=()):
         since = self.configuration_since if self.configuration_hash == self.fingerprint(topology) and not self.save_failed else None
-        return recommendations(topology, self.data, dt_util.utcnow().timestamp(), journal, since)
+        return recommendations(topology, self.data, dt_util.utcnow().timestamp(), journal, since, reviews)
 
     def outdoor_overview(self, topology):
         entity_id = topology.get("outdoor_entity_id")

@@ -8,6 +8,7 @@ from statistics import mean
 
 from .calculations import balancing_capability
 from .adjustment_effect import latest_effect, apply_effect_guard
+from .adjustment_memory import effect_token, enrich_effect, learning_summary
 from .curve_gate import gate
 from .thermal_balance import analyze_zone
 from .topology import temperature_conflicts
@@ -19,7 +20,7 @@ TOLERANCE = 0.3
 MAX_WEATHER_CHANGE = 2.0
 
 
-def recommendations(topology, series, now, journal, since):
+def recommendations(topology, series, now, journal, since, reviews=()):
     """Return reasons to wait or a directional hypothesis for each heating zone."""
     end = int(now) // SLOT * SLOT
     start = end - 2 * DAY
@@ -118,7 +119,16 @@ def recommendations(topology, series, now, journal, since):
                                                   manifold_id=c["manifold_id"])
                                               for c in circuits if c["room_id"] == rid]}
         effect = latest_effect(topology, series, now, journal, since, zid, row["rooms"])
+        effect = enrich_effect(effect, reviews, since)
+        if effect["status"] == "observed_effect" and "saved_review" not in effect:
+            effect = {**effect, "review_token": effect_token(effect)}
         apply_effect_guard(row, effect)
+        for room in row["rooms"].values():
+            if len(room["circuits"]) == 1:
+                summary = learning_summary(reviews, since, room["circuits"][0]["id"],
+                                           room["direction"], row["outdoor_means_c"][-1])
+                if summary:
+                    room["learning"] = summary
         gate_status, sign, _, _ = gate(topology, series, journal, zid, now, since)
         row["curve_gate"] = gate_status
         if gate_status == "eligible":
