@@ -900,7 +900,24 @@ class IrpatEfficiencyPanel extends HTMLElement {
           const line=this.node("div",undefined,"advice-line");line.append(this.icon(r.direction==="increase"?"up":r.direction==="decrease"?"down":r.direction==="hold"?"check":"clock"));
           const text=this.node("div");text.append(this.node("strong",names.get(rid)||rid),this.node("p",desc[r.direction]+" · "+(r.mean_error_c>0?"+":"")+r.mean_error_c.toFixed(2)+" °C"));
           const locations=r.circuits.map(c=>(entry.topology.manifolds.find(m=>m.id===c.manifold_id)?.name||"")+" #"+c.position);
-          text.append(this.node("small",locations.join(" · "),"muted"));line.append(text);zone.append(line);
+          text.append(this.node("small",locations.join(" · "),"muted"));
+          if(r.effect_guard)text.append(this.node("small",this.t("Nu repeta și nu inversa reglajul înainte de verificarea efectului anterior.","Do not repeat or reverse the adjustment before reviewing its previous effect."),"muted"));
+          line.append(text);zone.append(line);
+        }
+        const effect=a.adjustment_effect;
+        if(effect && effect.room_id){
+          const review=this.node("div",undefined,"journal-record");
+          review.append(this.node("strong",this.t("Efectul ultimului reglaj","Effect of the last adjustment")+" · "+(names.get(effect.room_id)||effect.room_id)));
+          const states={observed_effect:this.t("Observație neconfirmată; verifică ambele perioade de 24 h.","Unconfirmed observation; review both 24 h periods."),awaiting_effect:this.t("Așteptăm 48 h de stabilizare și 24 h de observație.","Waiting for 48 h settling and 24 h observation."),insufficient_effect_history:this.t("Istoric insuficient pentru evaluarea efectului.","Insufficient history to evaluate the effect."),effect_weather_not_comparable:this.t("Vremea nu este comparabilă între perioade.","Weather is not comparable between periods."),incomplete_flows:this.t("Lipsesc debite complete ale distribuitorului.","Complete manifold readings are missing."),overlapping_adjustments:this.t("Alte reglaje împiedică izolarea efectului.","Other adjustments prevent isolating the effect.")};
+          review.append(this.node("p",states[effect.status]||this.t("Efectul nu poate fi evaluat în siguranță.","Effect cannot be evaluated safely.")));
+          if(effect.flow)review.append(this.node("small",this.t("Debit înainte / după normalizat: ","Flow before / normalized after: ")+effect.flow.before_lmin.toFixed(2)+" / "+effect.flow.normalized_after_lmin.toFixed(2)+" L/min","muted"));
+          if(effect.status==="observed_effect"){
+            const outcomes={improved:this.t("Abatere redusă","Reduced deviation"),worsened:this.t("Abatere agravată sau răspuns invers","Worsened deviation or reverse response"),overshot:this.t("Țintă depășită","Target overshot"),inconclusive:this.t("Efect neconcludent","Inconclusive effect")};
+            review.append(this.node("p",outcomes[effect.outcome]+" · "+effect.before_error_c.toFixed(2)+" → "+effect.after_error_c.toFixed(2)+" °C"));
+            review.append(this.node("small",this.t("Exterior înainte / după: ","Outdoor before / after: ")+effect.outdoor_before_c.toFixed(1)+" / "+effect.outdoor_after_c.toFixed(1)+" °C · "+Math.round(effect.coverage*100)+"%","muted"));
+            review.append(this.node("small",this.t("Nu dovedește cauzalitatea. Verifică regimul sursei, aporturile și ferestrele în ambele perioade.","Does not prove causality. Check source operation, heat gains and windows in both periods."),"muted"));
+          }
+          zone.append(review);
         }
         zone.append(this.node("small",this.t("Ipoteze, nu valori de debit calculate. Verifică limitele producătorului și debitul minim total; modifică gradual un singur reglaj, înregistrează înainte/după și așteaptă stabilizarea.","Hypotheses, not calculated flow values. Check manufacturer limits and minimum total flow; change one adjustment gradually, log before/after and wait for stabilization."),"muted"));
       }

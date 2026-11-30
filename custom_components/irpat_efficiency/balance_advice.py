@@ -7,6 +7,7 @@ from datetime import datetime
 from statistics import mean
 
 from .calculations import balancing_capability
+from .adjustment_effect import latest_effect, apply_effect_guard
 from .curve_gate import gate
 from .thermal_balance import analyze_zone
 from .topology import temperature_conflicts
@@ -116,6 +117,8 @@ def recommendations(topology, series, now, journal, since):
                                  "circuits": [dict(id=c["id"], position=c["position"],
                                                   manifold_id=c["manifold_id"])
                                               for c in circuits if c["room_id"] == rid]}
+        effect = latest_effect(topology, series, now, journal, since, zid, row["rooms"])
+        apply_effect_guard(row, effect)
         gate_status, sign, _, _ = gate(topology, series, journal, zid, now, since)
         row["curve_gate"] = gate_status
         if gate_status == "eligible":
