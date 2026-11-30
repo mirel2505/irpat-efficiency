@@ -42,6 +42,7 @@ FIXTURE = {
                            "pending_count": 0, "save_failed": False}},
     "thermal_diagnostics": {}, "history": {}, "building_reports": {},
     "weather_observations": {},
+    "manual_energy": {"records": [], "revision": "empty"}, "manual_energy_today": "2026-11-30",
 }
 
 MOCK = """({entry, language}) => {
@@ -64,6 +65,13 @@ MOCK = """({entry, language}) => {
             timestamp:'2026-11-27T12:00:00Z',phase:request.phase,
             flows_lmin:request.readings,note:request.note});
           return entry.journal.at(-1);
+        case 'irpat_efficiency/manual_energy':
+          if(request.revision!==entry.manual_energy.revision)throw new Error('stale ledger');
+          if(request.action==='add')entry.manual_energy.records.push({id:'manual-1',...request.fields});
+          if(request.action==='edit')entry.manual_energy.records=entry.manual_energy.records.map(r=>r.id===request.record_id?{id:r.id,...request.fields}:r);
+          if(request.action==='delete')entry.manual_energy.records=entry.manual_energy.records.filter(r=>r.id!==request.record_id);
+          entry.manual_energy.revision+='-saved';
+          return structuredClone(entry.manual_energy);
         case 'irpat_efficiency/profile_review':
           return {rows:[{position:1,name:'Loop',reference_lmin:1.2,
                          observed_lmin:0,difference_lmin:-1.2}]};
@@ -115,6 +123,23 @@ def run_case(browser, language, width, dark):
     expect(panel.get_by_text("Bedroom <script>not markup</script>", exact=True).first).to_be_visible()
     assert panel.locator("script").count() == 0
     expect(panel.get_by_role("button", name=word("Simplu","Simple"), exact=True)).to_have_attribute("aria-pressed","true")
+    manual = panel.locator("section.card").filter(has=page.get_by_role("heading",name=word("Consum și cheltuieli manuale","Manual consumption and expenses"),exact=True))
+    manual.get_by_text(word("Adaugă o înregistrare","Add record"),exact=True).click()
+    manual.get_by_label(word("Tip energie","Energy type"),exact=True).select_option("lpg")
+    manual.get_by_label(word("Tip înregistrare","Record type"),exact=True).select_option("purchase")
+    manual.get_by_label(word("Cantitate (opțional)","Quantity (optional)"),exact=True).fill("250")
+    manual.get_by_label(word("Unitate","Unit"),exact=True).select_option("L")
+    manual.get_by_label(word("Cost total (opțional)","Total cost (optional)"),exact=True).fill("400")
+    manual.get_by_label(word("Monedă","Currency"),exact=True).select_option("EUR")
+    manual.get_by_role("button",name=word("Salvează","Save"),exact=True).click()
+    expect(manual.get_by_text("250 L · 400 EUR",exact=True)).to_be_visible()
+    manual.get_by_role("button",name=word("Editează","Edit"),exact=True).click()
+    manual.get_by_label(word("Cost total (opțional)","Total cost (optional)"),exact=True).fill("410")
+    manual.get_by_role("button",name=word("Salvează modificările","Save changes"),exact=True).click()
+    expect(manual.get_by_text("250 L · 410 EUR",exact=True)).to_be_visible()
+    page.once("dialog",lambda dialog:dialog.accept())
+    manual.get_by_role("button",name=word("Șterge","Delete"),exact=True).click()
+    expect(manual.get_by_text(word("Nicio înregistrare.","No records."),exact=True)).to_be_visible()
     # Record a zero in the actual native form; preserve its type in the payload.
     journal = panel.locator("details.journal").filter(has=page.get_by_text(
         word("Înregistrează debitele manual","Record manual flow readings"), exact=True))
@@ -179,7 +204,7 @@ def run_case(browser, language, width, dark):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "Page has horizontal overflow"
     assert not errors, errors
     assert set(page.evaluate("window.requests.map(r=>r.type)")) <= {
-        "irpat_efficiency/overview", "irpat_efficiency/journal_append",
+        "irpat_efficiency/overview", "irpat_efficiency/journal_append", "irpat_efficiency/manual_energy",
         "irpat_efficiency/profile_review", "irpat_efficiency/export_data",
         "irpat_efficiency/configuration", "irpat_efficiency/configuration_action"}
     context.close()

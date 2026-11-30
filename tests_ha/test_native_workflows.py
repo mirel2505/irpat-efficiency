@@ -113,6 +113,8 @@ async def test_non_admin_cannot_read_or_modify(hass: HomeAssistant, hass_ws_clie
          "manifold_id": "unknown", "readings": {"unknown": 1}, "phase": "observation"},
     ]
     commands.extend([
+        {"type": f"{DOMAIN}/manual_energy", "entry_id": entry.entry_id,
+         "action": "add", "revision": "invalid", "fields": {}},
         {"type": f"{DOMAIN}/adjustment_review", "entry_id": entry.entry_id,
          "zone_id": "z", "snapshot_id": "s", "revision": "invalid", "token": "a"*64,
          "decision": "keep", "confirmed": True},
@@ -177,3 +179,27 @@ async def test_beta1_journal_and_history_migrate_without_reset(hass, hass_ws_cli
     assert restored.reviews == []
     assert runtime["histories"][entry.entry_id].data == old_history["rooms"]
     assert entry.options["topology"] == topology
+
+
+async def test_manual_energy_persists_through_reload(hass, hass_ws_client, enable_custom_integrations):
+    from homeassistant.util import dt as dt_util
+    entry = MockConfigEntry(domain=DOMAIN,title="Manual ledger",data={},options={"topology":empty_topology()})
+    entry.add_to_hass(hass)
+    assert await async_setup_component(hass,DOMAIN,{})
+    await hass.async_block_till_done()
+    client=await hass_ws_client(hass)
+    store=hass.data[DOMAIN]["report_stores"][entry.entry_id]
+    await client.send_json({"id":1,"type":f"{DOMAIN}/manual_energy","entry_id":entry.entry_id,
+        "action":"add","revision":store.manual_energy()["revision"],
+        "fields":{"date":dt_util.now().date().isoformat(),"fuel":"lpg","kind":"purchase",
+                  "quantity":250,"unit":"L","cost":400,"currency":"EUR"}})
+    reply=await client.receive_json()
+    assert reply["success"], reply
+    assert reply["result"]["records"][0]["quantity"]==250
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    await client.send_json({"id":2,"type":f"{DOMAIN}/overview"})
+    reply=await client.receive_json()
+    assert reply["success"], reply
+    row=reply["result"][0]["manual_energy"]["records"][0]
+    assert row["quantity"]==250 and row["currency"]=="EUR"

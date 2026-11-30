@@ -626,11 +626,13 @@ class IrpatEfficiencyPanel extends HTMLElement {
     const mutate=async(action,recordId,fields)=>{
       if(this.busy||this.journalSaving||!this._hass)return;
       this.journalSaving=true;save.disabled=true;message.textContent="";
+      let saved=false;
       try{
-        await this._hass.callWS({type:"irpat_efficiency/manual_energy",entry_id:entry.entry_id,action,revision:ledger.revision,...(recordId?{record_id:recordId}:{}),...(fields?{fields}:{})});
-        await this.refresh();
+        const result=await this._hass.callWS({type:"irpat_efficiency/manual_energy",entry_id:entry.entry_id,action,revision:ledger.revision,...(recordId?{record_id:recordId}:{}),...(fields?{fields}:{})});
+        entry.manual_energy=result;saved=true;
       }catch(e){message.textContent=this.t("Salvarea nu a fost confirmată. Verifică datele, eventualele duplicate și reîncarcă pagina înainte de a reîncerca.","Save not confirmed. Check values and duplicates, then refresh before retrying.");detail.open=true;}
       finally{this.journalSaving=false;save.disabled=false;}
+      if(saved)this.render();
     };
     form.addEventListener("submit",event=>{
       event.preventDefault();
