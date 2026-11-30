@@ -42,8 +42,16 @@ class IrpatEfficiencyPanel extends HTMLElement {
     this.timer = null;
   }
 
+  hasUnsavedForm() {
+    return Boolean(this.shadowRoot.querySelector("form[data-unsaved=true]"));
+  }
+
+  confirmDiscard() {
+    return !this.hasUnsavedForm() || window.confirm(this.t("Ai modificări nesalvate. Continui fără salvare?","You have unsaved changes. Continue without saving?"));
+  }
+
   async refresh(quiet = false) {
-    if (!this._hass || this.busy || this.journalSaving || this.setup || this.setupBusy || (quiet && (this.shadowRoot.querySelector('details.journal[open], details.room-detail[open]') || this.shadowRoot.activeElement?.closest?.('.balance-form')))) return;
+    if (!this._hass || this.busy || this.journalSaving || this.setup || this.setupBusy || (quiet && (this.hasUnsavedForm() || this.shadowRoot.querySelector('details.journal[open], details.room-detail[open]') || this.shadowRoot.activeElement?.closest?.('.balance-form')))) return;
     this.busy = true;
     if (!quiet) this.render();
     try {
@@ -55,7 +63,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     } finally {
       this.loaded = true;
       this.busy = false;
-      if (this.isConnected) this.render();
+      if (this.isConnected && (!quiet || !this.hasUnsavedForm())) this.render();
     }
   }
 
@@ -617,6 +625,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     const detail=this.node("details",undefined,"journal");
     detail.append(this.node("summary",this.t("Adaugă o înregistrare","Add record")));
     const form=this.node("form",undefined,"balance-form");
+    form.dataset.manualLedger="true";
     let editId=null;
     const field=(caption,type)=>{const label=this.node("label",caption),v=this.node("input");v.type=type;v.setAttribute("aria-label",caption);label.append(v);form.append(label);return v;};
     const select=(caption,options)=>{const label=this.node("label",caption),v=this.node("select");v.setAttribute("aria-label",caption);for(const [k,n] of Object.entries(options))v.append(new Option(n,k));label.append(v);form.append(label);return v;};
@@ -638,7 +647,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     const save=this.node("button",this.t("Salvează","Save"));save.type="submit";
     const cancel=this.node("button",this.t("Anulează editarea","Cancel edit"));cancel.type="button";cancel.hidden=true;
     const message=this.node("p",undefined,"muted");form.append(save,cancel,message);detail.append(form);box.append(detail);
-    const reset=()=>{editId=null;form.reset();day.value=entry.manual_energy_today;updateUnits();updateKind();cancel.hidden=true;save.textContent=this.t("Salvează","Save");};
+    const reset=()=>{editId=null;delete form.dataset.unsaved;form.reset();day.value=entry.manual_energy_today;updateUnits();updateKind();cancel.hidden=true;save.textContent=this.t("Salvează","Save");};
     cancel.addEventListener("click",reset);
     const mutate=async(action,recordId,fields)=>{
       if(this.busy||this.journalSaving||!this._hass)return;
@@ -684,7 +693,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         if(r.period_start)line.append(this.node("small",r.period_start+" – "+r.period_end,"muted"));
         if(r.note)line.append(this.node("p",r.note));
         const edit=this.node("button",this.t("Editează","Edit"));edit.type="button";
-        edit.addEventListener("click",()=>{editId=r.id;day.value=r.date;if(r.source_id&&!Array.from(source.options).some(o=>o.value===r.source_id))source.append(new Option(r.source_name,r.source_id));source.value=r.source_id||"";fuel.value=r.fuel;updateUnits();kind.value=r.kind;updateKind();qty.value=r.quantity??"";if(r.unit)unit.value=r.unit;cost.value=r.cost??"";if(r.currency)currency.value=r.currency;first.value=r.period_start||"";last.value=r.period_end||"";note.value=r.note;cancel.hidden=false;save.textContent=this.t("Salvează modificările","Save changes");detail.open=true;detail.scrollIntoView({block:"start"});});
+        edit.addEventListener("click",()=>{editId=r.id;form.dataset.unsaved="true";day.value=r.date;if(r.source_id&&!Array.from(source.options).some(o=>o.value===r.source_id))source.append(new Option(r.source_name,r.source_id));source.value=r.source_id||"";fuel.value=r.fuel;updateUnits();kind.value=r.kind;updateKind();qty.value=r.quantity??"";if(r.unit)unit.value=r.unit;cost.value=r.cost??"";if(r.currency)currency.value=r.currency;first.value=r.period_start||"";last.value=r.period_end||"";note.value=r.note;cancel.hidden=false;save.textContent=this.t("Salvează modificările","Save changes");detail.open=true;detail.scrollIntoView({block:"start"});});
         const del=this.node("button",this.t("Șterge","Delete"));del.type="button";del.addEventListener("click",()=>{if(window.confirm(this.t("Ștergi această înregistrare?","Delete this record?")))mutate("delete",r.id);});
         line.append(edit,del);listing.append(line);
       }
@@ -1284,7 +1293,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
   }
 
   async openSetup(entry) {
-    if (this.setupBusy || this.busy || this.journalSaving) return;
+    if (this.setupBusy || this.busy || this.journalSaving || !this.confirmDiscard()) return;
     this.setupBusy = true;
     this.setupError = '';
     this.setupMessage = '';
@@ -1714,8 +1723,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       button.disabled=this.busy||this.setupBusy||this.journalSaving;
       button.addEventListener("click",()=>{
         if(this.busy||this.setupBusy||this.journalSaving||this.dashboardPage===key)return;
-        if(this.shadowRoot.querySelector("form[data-unsaved=true]")&&
-          !window.confirm(this.t("Ai date nesalvate în formular. Schimbi secțiunea?","You have unsaved form changes. Change section?")))return;
+        if(!this.confirmDiscard())return;
         this.dashboardPage=key;this.render();
         this.shadowRoot.querySelector('button[data-page="'+key+'"]')?.focus({preventScroll:true});
         this.scrollIntoView({block:"start",behavior:"auto"});
@@ -1869,7 +1877,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     header.append(brand);
     const refresh = this.node("button",this.t("Actualizează","Refresh"));
     refresh.disabled = this.busy || this.journalSaving;
-    refresh.addEventListener("click",()=>this.refresh());
+    refresh.addEventListener("click",()=>{if(this.confirmDiscard())this.refresh();});
     header.append(refresh);
     main.append(header);
     if(this.setup){refresh.disabled=true;this.renderSetup(main);root.append(main);return;}
@@ -1888,7 +1896,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       const button=this.node("button",this.t(ro,en));
       button.setAttribute("aria-pressed",String(this.displayMode===key));
       button.disabled=this.busy||this.journalSaving;
-      button.addEventListener("click",()=>{if(this.busy||this.journalSaving)return;this.displayMode=key;this.render();});
+      button.addEventListener("click",()=>{if(this.busy||this.journalSaving||this.displayMode===key||!this.confirmDiscard())return;this.displayMode=key;this.render();});
       modes.append(button);
     }
     modes.classList.add("thermal-mode");modes.setAttribute("aria-label",this.t("Regim afișat, fără comandă instalație","Display mode, no equipment control"));
@@ -1898,7 +1906,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       const button=this.node("button",this.t(ro,en));button.type="button";
       button.setAttribute("aria-pressed",String(this.viewMode===key));
       button.disabled=this.busy||this.journalSaving;
-      button.addEventListener("click",()=>{if(this.busy||this.journalSaving)return;this.viewMode=key;this.render();});
+      button.addEventListener("click",()=>{if(this.busy||this.journalSaving||this.viewMode===key||!this.confirmDiscard())return;this.viewMode=key;this.render();});
       view.append(button);
     }
     const toggles=this.node("div",undefined,"dashboard-toggles");toggles.append(modes,view);controls.append(toggles);
@@ -1915,7 +1923,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       for(const h of ["24","48","72","168"]){const option=this.node("option",h+" h");option.value=h;period.append(option);}
       period.value=this.historyHours;
       period.disabled=this.busy||this.journalSaving;
-      period.addEventListener("change",()=>{if(this.busy||this.journalSaving){period.value=this.historyHours;return;}this.historyHours=period.value;this.render();});
+      period.addEventListener("change",()=>{if(this.busy||this.journalSaving||!this.confirmDiscard()){period.value=this.historyHours;return;}this.historyHours=period.value;this.render();});
       const periodLabel=this.node("label",this.t("Interval statistic: ","Statistics interval: "));periodLabel.append(period);if(this.dashboardPage==="home"&&this.viewMode==="expert")main.append(periodLabel);
       const grid = this.node("div",undefined,"grid topology-grid");
       for (const [key,ro,en] of [["floors","Niveluri","Floors"],["rooms","Încăperi","Rooms"],["manifolds","Distribuitoare","Manifolds"],["circuits","Circuite","Circuits"],["zones","Zone","Zones"],["sources","Surse","Sources"]])
@@ -2018,7 +2026,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     }
     main.append(this.node("p",this.t("Temperaturile sunt instantanee (media citirilor disponibile), cu toleranță provizorie ±0,3°C. Citirile expirate (peste 2 ore) sau cu timestamp în viitor sunt excluse. Istoricul local eșantionează la 5 minute, păstrează 8 zile și exclude rapoartele HA mai vechi de 2 ore; golurile rămân vizibile. Debitele se înregistrează manual în jurnal; nu sunt citiri live. Nu se transmit comenzi instalației.","Temperatures are snapshots (mean of available readings), with provisional ±0.3°C tolerance. Stale reports (over 2 hours old) and future timestamps are excluded. Local history samples every 5 minutes, retains 8 days and excludes HA reports older than 2 hours; gaps remain visible. Flows are recorded manually in the journal; they are not live readings. No commands are sent to equipment."),"muted"));
     main.addEventListener('input',event=>{const form=event.target?.closest?.('form');if(form)form.dataset.unsaved='true';});
-    main.addEventListener('submit',event=>{if(event.target?.dataset)delete event.target.dataset.unsaved;});
+    main.addEventListener('submit',event=>{if(event.target?.dataset&&!event.target.dataset.manualLedger)delete event.target.dataset.unsaved;});
     root.append(main);
   }
 }

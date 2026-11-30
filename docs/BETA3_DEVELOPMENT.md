@@ -92,3 +92,11 @@ meter must be removed explicitly before configuring a calibrated fuel meter;
 tariff-only settings remain possible. Revoking power-boundary confirmation
 also revokes the signed defrost power confirmation. Existing records and IDs
 are retained; no migration or hardware service calls.
+
+## Pre-release audit, part 2
+Guard explicit dashboard navigation, refresh, setup entry and display-mode
+changes against discarding edited forms. Quiet refresh skips dirty forms;
+manual ledger remains dirty until confirmed save or explicit cancellation.
+Browser tests check that canceling navigation/refresh preserves the entry.
+This is in-session protection, not persistent unsaved-draft storage or an
+operating-system/browser close guard.
