@@ -10,7 +10,7 @@
 
 Local, read-only thermal and energy analytics for Home Assistant.
 
-[![Public beta 1](https://img.shields.io/badge/THERMELYVO-0.1.0--beta.1-8b5cf6?style=flat-square)](https://github.com/mirel2505/irpat-efficiency/releases)
+[![Public beta 2](https://img.shields.io/badge/THERMELYVO-0.1.0--beta.2-8b5cf6?style=flat-square)](https://github.com/mirel2505/irpat-efficiency/releases)
 [![Calculation tests](https://github.com/mirel2505/irpat-efficiency/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mirel2505/irpat-efficiency/actions/workflows/tests.yml)
 [![Browser validation](https://github.com/mirel2505/irpat-efficiency/actions/workflows/browser.yml/badge.svg?branch=main)](https://github.com/mirel2505/irpat-efficiency/actions/workflows/browser.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2563eb?style=flat-square)](LICENSE)
@@ -68,18 +68,18 @@ The bilingual panel includes a compact comfort dashboard, guided configuration, 
 <sub>Captured from the actual dev7 frontend in Chromium with fictional measurements and mocked Home Assistant responses. Click an image to enlarge.</sub>
 
 - **Comfort:** room targets, temperature deviations and local history.
-- **Hydraulics:** manifolds, circuit flow records, adjustments and reference profiles.
+- **Hydraulics:** manifolds, circuit flow records, adjustments and reference profiles; reviewed adjustment memory, weather-qualified effect analysis and conditional manual flow trials.
 - **Energy:** supply/return temperatures, thermal power, COP or measured energy ratios, consumption, costs and defrost history, where data supports them.
 - **Cooling:** temperature monitoring and dew-point/condensation indicators. Independent physical safeguards are still required.
 - **Data:** reviewed reports, CSV/JSON export and native Home Assistant backup preparation.
 
 ## Installation
 
-> **Beta 1 — not a stable release.** Install on a test system first and make a current Home Assistant backup.
+> **Beta 2 — not a stable release.** Install on a test system first and make a current Home Assistant backup.
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirel2505&repository=irpat-efficiency&category=integration)
 
-1. Add this repository as a custom **Integration** in HACS and select `0.1.0-beta.1` from the available pre-release versions (enable beta versions if needed).
+1. Add this repository as a custom **Integration** in HACS and select `0.1.0-beta.2` from the available pre-release versions (enable beta versions if needed).
 2. Restart Home Assistant if required.
 3. Go to **Settings → Devices & services → Add integration**, search for **THERMELYVO**, and add it.
 4. Open **THERMELYVO** in the sidebar and select **Set up home** to configure your rooms, circuits, heat sources and sensors.
@@ -92,7 +92,7 @@ The configuration shortcut is not an installer. [Detailed installation, upgrade 
 
 ## Project status
 
-Active development. [Release notes](CHANGELOG.md) · [Releases](https://github.com/mirel2505/irpat-efficiency/releases). Heating recommendations require adequate aligned history, comparable operating conditions and review by the user. The project does not certify hydraulic balance or guarantee savings. Cooling curve optimization is not currently supported.
+Active development. [Release notes](CHANGELOG.md) · [Releases](https://github.com/mirel2505/irpat-efficiency/releases). Heating recommendations require adequate aligned history, comparable operating conditions and review by the user. The project does not certify hydraulic balance or guarantee savings. Cooling curve optimization is not currently supported. Beta 2 quantitative trials require independent reviewed evidence, fresh flow readings and user-verified limits. Alternate-source systems require separate source mode and flow sensors and confirmed isolation; simultaneous operation and multi-manifold quantitative trials remain unsupported. See [Beta 2 technical notes](docs/BETA2_DEVELOPMENT.md).
 
 [Implementation status](IMPLEMENTATION_STATUS.md) · [Algorithms](ALGORITHMS.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Test runs](https://github.com/mirel2505/irpat-efficiency/actions)
 

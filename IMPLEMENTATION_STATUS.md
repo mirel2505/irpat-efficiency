@@ -2,7 +2,13 @@
 
 2026-11-27. This document describes the implemented development build, not a certified installation or a complete implementation of SPECIFICATION.md. The earlier percentages in ROADMAP.md are subjective estimates for the initial usable build, not measured percentages of the full specification or test completion.
 
-## Scope of Beta 1
+## Beta 2 increment (2026-11-30)
+
+Candidate source audit baseline [924c804](https://github.com/mirel2505/irpat-efficiency/commit/924c80497b5a687602a5e84fd09e8d54bb309e12) passed [calculation/package](https://github.com/mirel2505/irpat-efficiency/actions/runs/46407409608), [Core compatibility and legacy migration](https://github.com/mirel2505/irpat-efficiency/actions/runs/46407409622), and [Chromium](https://github.com/mirel2505/irpat-efficiency/actions/runs/46407409646) workflows. The exact release commit must separately pass all three workflows.
+
+New: reviewed adjustment memory, normalized indirect flow effects, bounded manual trial calculation, conditional alternate-source isolation evidence, shared-source settling and independent history checks. No equipment commands. Legacy storage is loaded without reset. See [Beta 2 limitations](docs/BETA2_DEVELOPMENT.md). Physical commissioning, HAOS live upgrade and quantitative trial field validation remain open.
+
+## Scope of Beta 1 (historical baseline)
 
 | Area | Implemented in source | Not yet delivered or verified |
 | --- | --- | --- |

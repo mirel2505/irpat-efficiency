@@ -20,7 +20,8 @@ THERMELYVO este o integrare locală pentru Home Assistant, dedicată monitoriză
 
 - Monitorizează temperaturile și țintele individuale ale încăperilor.
 - Identifică dezechilibrele termice și recomandă direcția de ajustare a debitelor.
-- Înregistrează reglajele hidraulice și urmărește efectele acestora în timp.
+- Înregistrează reglajele hidraulice, analizează efectele înainte/după și păstrează evaluările confirmate.
+- Calculează propuneri de probă în l/min numai când există suficiente reglaje comparabile, citiri recente și limite verificate. Sursele alternative necesită senzori independenți de regim și debit; funcționarea simultană nu este eligibilă.
 - Recomandă analiza curbei meteo numai după echilibrarea relativă a încăperilor alimentate de aceeași sursă și confirmarea unei abateri termice generale.
 - Monitorizează turul, returul, puterea termică, energia, COP-ul și degivrările când există măsurători adecvate.
 - Oferă un configurator grafic, un panou simplu/expert, rapoarte și export de date.
@@ -37,11 +38,11 @@ Meteoreglare, echilibrare hidraulică și echilibrare termică. Preferăm instal
 
 Integrarea oferă recomandări consultative, nu comandă echipamentele și nu garantează economii. Este necesară protecție independentă împotriva condensului în răcire.
 
-## Instalare Beta 1
+## Instalare Beta 2
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirel2505&repository=irpat-efficiency&category=integration)
 
-Adaugă repository-ul ca integrare personalizată în HACS, selectează versiunea pre-release `0.1.0-beta.1` (activează afișarea versiunilor beta dacă este necesar), repornește Home Assistant dacă este necesar și caută **THERMELYVO** în Devices & services. Deschide panoul din meniul lateral pentru configurare.
+Adaugă repository-ul ca integrare personalizată în HACS, selectează versiunea pre-release `0.1.0-beta.2` (activează afișarea versiunilor beta dacă este necesar), repornește Home Assistant dacă este necesar și caută **THERMELYVO** în Devices & services. Deschide panoul din meniul lateral pentru configurare.
 
 Fă un backup înainte de actualizare. Domeniul tehnic vechi este păstrat pentru compatibilitate. Proiectul este în dezvoltare, fără versiune stabilă.
 
