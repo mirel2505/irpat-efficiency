@@ -50,3 +50,19 @@ max(0.5 L/min, 10% of minimum source flow); it is not a hydraulic prediction or
 guarantee. No exact advice for cold start, multiple sources, missing limits or
 unconfirmed conditions. All thresholds are provisional. The admin-only endpoint
 is read-only. Remeasure actual flows immediately, log before/after, then settle.
+
+## Checkpoint 4 – alternate heat sources
+Only separate direct sources connected to one zone and one manifold, operated
+alternately, are eligible. Independent mapped operating mode and flow sensors
+are mandatory for each source. Every retained five-minute observation must show
+one source heating with positive flow, all other sources off with zero flow.
+Unknown, stale, shared or simultaneous evidence blocks; no inference from source
+selection or equipment commands. The entire before/settling/after interval and
+latest 48 hours must agree, and historical reviews must identify that same
+source. The user selects which source limits apply; the live backend verifies
+the selection. This intentionally excludes simultaneous circulation, standby
+and defrost observations, sensor gaps, multi-manifold/multi-zone networks and
+unproven isolation. Five-minute snapshots cannot establish physical continuity
+or valve isolation; manual direct-pipe and operating review is still mandatory.
+Evidence is retained in the existing history store with reserved keys; JSON
+export separates it from temperatures. No existing history is synthesized.

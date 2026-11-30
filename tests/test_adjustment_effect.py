@@ -97,3 +97,15 @@ class AdjustmentEffectTests(unittest.TestCase):
             row = {"rooms": {self.a: {"direction": direction}}}
             apply_effect_guard(row, effect)
             self.assertEqual(row["rooms"][self.a]["direction"], expected)
+
+    def test_hybrid_source_history(self):
+        from custom_components.irpat_efficiency.hybrid_evidence import mode_key
+        self.t["sources"] = [{"id": "hp", "zone_ids": [self.z]},
+                             {"id": "gas", "zone_ids": [self.z]}]
+        for sid, v in (("hp", 1), ("gas", 0)):
+            self.data[mode_key(sid)] = {str(k): v for k in range(DAY, self.now, 300)}
+        result = self.effect()
+        self.assertEqual(result["status"], "observed_effect")
+        self.assertEqual(result["source_id"], "hp")
+        self.data[mode_key("gas")][str(3*DAY)] = 1
+        self.assertEqual(self.effect()["status"], "hybrid_source_not_comparable")
