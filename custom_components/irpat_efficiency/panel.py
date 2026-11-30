@@ -134,7 +134,9 @@ def ws_overview(hass, connection, msg):
                          "telemetry": telemetry,
                          "reported_modes": modes,
                          "mode_history": mode_monitor.overview(topology) if mode_monitor else {},
-                         "building_reports": reports.overview() if reports else {},
+                         "building_reports": {k:v for k,v in reports.overview().items() if k != "manual_energy"} if reports else {},
+                         "manual_energy": reports.manual_energy() if reports else None,
+                         "manual_energy_today": dt_util.now().date().isoformat(),
                          "energy_history": energy.overview(topology, telemetry) if energy else {},
                          "energy_daily": energy.daily_overview(topology, telemetry) if energy else {},
                          "energy_save_failed": energy.save_failed if energy else False,
@@ -527,6 +529,37 @@ def ws_flow_trial(hass, connection, msg):
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/manual_energy",
+    vol.Required("entry_id"): str,
+    vol.Required("action"): vol.In(("add", "edit", "delete")),
+    vol.Required("revision"): str,
+    vol.Optional("record_id"): str,
+    vol.Optional("fields"): dict,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_manual_energy(hass, connection, msg):
+    runtime = hass.data.get(DOMAIN, {})
+    eid = msg["entry_id"]
+    store = runtime.get("report_stores", {}).get(eid)
+    if not store or eid not in runtime.get("active_entries", set()):
+        connection.send_error(msg["id"], "invalid_reference", "No active installation")
+        return
+    try:
+        result = await store.async_manual_energy(
+            action=msg["action"], expected_revision=msg["revision"], today=dt_util.now().date(),
+            fields=msg.get("fields"), identifier=msg.get("record_id"))
+    except (ValueError, KeyError, TypeError) as exc:
+        connection.send_error(msg["id"], "invalid_manual_energy", str(exc))
+        return
+    except Exception:
+        _LOGGER.exception("Could not save manual energy ledger")
+        connection.send_error(msg["id"], "save_failed", "Manual ledger save failed")
+        return
+    connection.send_result(msg["id"], result)
+
+
 async def async_register(hass):
     """Register the API and static asset once per HA runtime."""
     runtime = hass.data[DOMAIN]
@@ -549,6 +582,7 @@ async def async_register(hass):
         websocket_api.async_register_command(hass, ws_profile_review)
         websocket_api.async_register_command(hass, ws_curve_review)
         websocket_api.async_register_command(hass, ws_inertia_review)
+        websocket_api.async_register_command(hass, ws_manual_energy)
         websocket_api.async_register_command(hass, ws_report_capture)
         websocket_api.async_register_command(hass, ws_report_compare)
         websocket_api.async_register_command(hass, ws_export_data)

@@ -9,3 +9,14 @@ Development branch only. Beta 2 remains the public release.
 - Separate adjacent metric captions to avoid concatenation on small screens.
 
 Further planned: room temperature charts, defrost loss/recovery, matched energy coverage and hybrid diagnostics. No hardware commands. All results remain provisional until CI and real-installation validation.
+
+## Increment 2 – optional manual consumption and expense ledger
+Electricity (kWh), natural gas (kWh, m³), LPG (kWh, m³, L, kg). Enter quantity,
+total cost (RON/EUR), or both, on any past/current date, with optional consumption
+period and note. Purchase/refill is separate from consumption; no automatic
+unit/currency conversion, daily interpolation, sensor aggregation or COP use.
+Add/edit/delete with explicit confirmation of deletion and optimistic revision
+checking. Exact duplicates rejected. Overlapping bills remain the user's
+responsibility; totals are grouped by entry date and never prorated. Stored in
+existing report store as an optional field; JSON and CSV export included.
+No smart meter or daily recording required. Limit: 5,000 records.
