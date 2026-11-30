@@ -51,3 +51,16 @@ only; no gap filling. Current target is a reference line, not reconstructed past
 targets. Separate indoor/outdoor scales avoid flattening indoor fluctuations.
 Coverage and min/max displayed; timestamps use browser timezone. No new storage,
 no change to retention or sampling, no HA Recorder backfill.
+
+## Increment 6 – defrost thermal loss and observed supply recovery
+Keep legacy defrost history and persist completed cycles immediately. Integrate
+the negative part of signed thermal power by linear interpolation at sampled
+endpoints, only with explicitly confirmed signed source sensor and compatible
+power boundary. Missing data invalidates the loss; electrical counter energy
+remains independent. Observe supply recovery relative to the last off sample
+before defrost (within 0.3°C, up to 60 minutes), stopping on invalid data,
+next defrost, restart or configuration change. Recovery electricity is observed
+counter consumption, not excess consumption. Other heat sources can affect
+supply recovery; no causal claims or whole-house energy recovery claim.
+Recovery amendments persist transactionally by event ID. Today's metrics group
+cycles by local end date, showing measurement counts; no missing data as zero.

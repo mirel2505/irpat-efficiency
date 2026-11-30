@@ -242,6 +242,20 @@ def apply_action(hass, topology, action, p):
         except ValueError as exc:
             raise TopologyError(str(exc)) from exc
         return data
+    if action == "defrost_signed_power":
+        source = next((s for s in data["sources"] if s["id"] == p["id"]), None)
+        if source is None or source["source_type"] not in ("heat_pump", "hybrid") or type(p.get("confirmed")) is not bool:
+            raise TopologyError("invalid_reference")
+        meter = next((b["entity_id"] for b in data.get("telemetry", [])
+                      if b["group"] == "sources" and b["owner_id"] == source["id"]
+                      and b["role"] == "thermal_power"), None)
+        if p["confirmed"] and (not meter or source.get("power_boundary_confirmed") is not True):
+            raise TopologyError("invalid_boundary")
+        if p["confirmed"]:
+            source["defrost_signed_power_entity"] = meter
+        else:
+            source.pop("defrost_signed_power_entity", None)
+        return data
     if action == "raw_fuel_meter":
         eid = p.get("entity_id")
         unit = None

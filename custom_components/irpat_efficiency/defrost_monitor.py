@@ -73,6 +73,8 @@ class DefrostMonitor:
                 fuel_ids.update(s.get('raw_fuel_meter', {}).get('entity_id') for s in topology['sources'])
                 confirmed = confirmed and signature[1] not in fuel_ids
                 thermal_confirmed = (source.get('power_boundary_confirmed') is True and signature[3] is not None
+                                     and source.get('defrost_signed_power_entity') == signature[3]
+                                     and signature[3] not in fuel_ids
                                      and sum(b['entity_id'] == signature[3] for b in bindings) == 1)
                 signature = (*signature, confirmed, thermal_confirmed)
                 if self.signatures.get(sid) != signature:

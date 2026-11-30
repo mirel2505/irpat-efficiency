@@ -36,6 +36,8 @@ def set_binding(topology, group, owner_id, role, entity_id, name=None):
         source = next(s for s in data['sources'] if s['id'] == owner_id)
         if role in ('electrical_power', 'thermal_power'):
             source['power_boundary_confirmed'] = False
+        if role == 'thermal_power':
+            source.pop('defrost_signed_power_entity', None)
         if role in ('electrical_energy', 'thermal_energy'):
             source['energy_boundary_confirmed'] = False
     if entity_id is None:

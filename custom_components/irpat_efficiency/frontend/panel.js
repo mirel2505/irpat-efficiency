@@ -578,15 +578,30 @@ class IrpatEfficiencyPanel extends HTMLElement {
       box.append(this.node("h3",source.name));
       if(h.save_failed)box.append(this.node("p",this.t("Salvarea istoricului a eșuat.","History save failed."),"status-warm"));
       if(h.pending_count>0)box.append(this.node("p",this.t("Evenimente în așteptarea salvării: ","Events awaiting storage: ")+h.pending_count,"status-warm"));
+      if(h.today){
+        const d=h.today, grid=this.node("div",undefined,"grid");
+        const metric=(label,key,unit,scale=1)=>{const n=d[key+"_count"]||0,v=d[key];const card=this.card(label,v==null?"—":(v/scale).toFixed(scale===60?1:3)+" "+unit);card.append(this.node("small",n+"/"+d.count+" "+this.t("cicluri cu date","cycles with data"),"muted"));return card;};
+        grid.append(this.card(this.t("Cicluri încheiate azi","Cycles ended today"),String(d.count)),
+          metric(this.t("Durată totală observată","Observed total duration"),"duration_s","min",60),
+          metric(this.t("Consum electric","Electricity used"),"electric_kwh","kWh"),
+          metric(this.t("Căldură extrasă","Heat extracted"),"thermal_extracted_kwh","kWh"));
+        const recovery=this.card(this.t("Recuperare medie observată","Mean observed recovery"),d.recovery_s_count?(d.recovery_s/d.recovery_s_count/60).toFixed(1)+" min":"—");recovery.append(this.node("small",(d.recovered_count||0)+"/"+d.count+" "+this.t("cicluri recuperate","recovered cycles"),"muted"));grid.append(recovery,metric(this.t("Electricitate în recuperare","Recovery electricity"),"recovery_electric_kwh","kWh"));box.append(grid);
+      }
       if(!h.recent.length)box.append(this.node("p",this.t("Niciun ciclu complet observat.","No complete cycle observed."),"muted"));
       for(const e of h.recent.slice().reverse()){
         const row=this.node("div",undefined,"room");
         row.append(this.node("span",new Date(e.start*1000).toLocaleString()),
           this.node("span",this.t("Durată ~","Duration ~")+(e.duration_s/60).toFixed(1)+" min · "+(e.electric_kwh==null?"—":e.electric_kwh.toFixed(3)+" kWh")+" · "+this.t("Scădere tur ","Supply drop ")+(e.observed_supply_drop_c==null?"—":e.observed_supply_drop_c.toFixed(1)+" °C")));
-        box.append(row);
+        const status={pending:this.t("În observație","Observing"),recovered:this.t("Recuperat","Recovered"),timeout:this.t("Nerecuperat în 60 min","Not recovered within 60 min"),next_defrost:this.t("Altă degivrare","Next defrost"),interrupted:this.t("Date întrerupte","Data interrupted"),interrupted_restart:this.t("Repornire","Restart"),configuration_changed:this.t("Configurație schimbată","Configuration changed"),missing_reference:this.t("Referință lipsă","Missing reference")};
+        const details=this.node("div",undefined,"muted");
+        details.append(this.node("small",this.t("Căldură extrasă: ","Heat extracted: ")+(e.thermal_extracted_kwh==null?"—":e.thermal_extracted_kwh.toFixed(3)+" kWh")));
+        details.append(this.node("small",this.t("Recuperare tur: ","Supply recovery: ")+(e.recovery_s==null?(status[e.recovery_status]||"—"):(e.recovery_s/60).toFixed(1)+" min")));
+        details.append(this.node("small",this.t("Electricitate în recuperare: ","Recovery electricity: ")+(e.recovery_electric_kwh==null?"—":e.recovery_electric_kwh.toFixed(3)+" kWh")));
+        box.append(row,details);
       }
     }
     box.append(this.node("small",this.t("Ultimele 20 de cicluri complete pentru fiecare sursă. Eșantionare la 30 s; valorile sunt estimări, iar ciclurile incomplete nu sunt numărate.","Last 20 complete cycles per source. Sampled every 30 s; values are estimates and incomplete cycles are not counted."),"muted"));
+    box.append(this.node("p",this.t("Căldura extrasă integrează numai puterea termică negativă confirmată. Recuperarea este atingerea turului anterior degivrării minus 0,3°C, în maximum 60 min. Nu demonstrează recuperarea energiei sau a temperaturii casei. În hibrid pot contribui alte surse. Totaluri după data încheierii ciclului; energia de recuperare este consum observat, nu consum suplimentar demonstrat.","Extracted heat integrates confirmed negative thermal power only. Recovery means reaching pre-defrost supply minus 0.3°C within 60 min. It is not proof of recovered energy or room temperature. Other hybrid sources may contribute. Totals by cycle end date; recovery electricity is observed consumption, not proven extra consumption."),"muted"));
     return box;
   }
 
@@ -1573,6 +1588,13 @@ class IrpatEfficiencyPanel extends HTMLElement {
         const power=check(this.t("Confirm limitele măsurătorilor de putere","Confirm compatible power boundaries"),source.power_boundary_confirmed);
         const energy=check(this.t("Confirm limitele contoarelor de energie","Confirm compatible energy boundaries"),source.energy_boundary_confirmed);
         pf.form.append(this.node("small",this.t("Introdu densitatea și căldura specifică împreună, din datele agentului termic. Confirmă limitele numai dacă măsurătorile sunt compatibile.","Enter density and specific heat together from the fluid data. Confirm boundaries only for compatible measurements."),"muted"));pf.finish();row.append(props);
+        if(["heat_pump","hybrid"].includes(source.source_type)){
+          const signed=this.node("details",undefined,"remove-confirm");signed.append(this.node("summary",this.t("Măsurarea pierderilor la degivrare","Defrost heat loss measurement")));
+          const powerBinding=bindings.find(b=>b.role==="thermal_power")?.entity_id;
+          const df=this.setupForm(signed,this.t("Salvează confirmarea","Save confirmation"),()=>this.setupAction("defrost_signed_power",{id:source.id,confirmed:flag.checked}));
+          const label=this.node("label",this.t("Confirm: puterea termică este pozitivă către instalație și negativă când se extrage căldură","Confirm: thermal power is positive toward the system and negative when heat is extracted"));
+          const flag=this.node("input");flag.type="checkbox";flag.checked=Boolean(powerBinding&&source.defrost_signed_power_entity===powerBinding&&source.power_boundary_confirmed);flag.disabled=!powerBinding||source.power_boundary_confirmed!==true;label.prepend(flag);df.form.append(label,this.node("small",this.t("Necesită senzor de putere termică și limite de măsurare confirmate. Nu confirma pentru senzori care afișează numai valori pozitive.","Requires thermal power sensor and confirmed measurement boundaries. Do not confirm for unsigned sensors."),"muted"));df.finish();row.append(signed);
+        }
         const modes=this.node("details",undefined,"remove-confirm");modes.append(this.node("summary",this.t("Regim de funcționare raportat","Reported operating mode")));
         const modeFields={}, existing=source.mode_binding||{};
         const mof=this.setupForm(modes,this.t("Salvează regimurile","Save operating modes"),()=>this.setupAction("source_mode",{id:source.id,entity_id:modeSensor.value||null,states:Object.fromEntries(Object.entries(modeFields).map(([k,v])=>[k,v.value]))}));
