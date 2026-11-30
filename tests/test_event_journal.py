@@ -76,3 +76,18 @@ class EventJournalTests(unittest.IsolatedAsyncioTestCase):
         journal.append({'source_id':'hp','observed_at':10,'mode':'heating'})
         await journal.async_flush(10)
         self.assertEqual(journal.overview('hp')['recent'][0]['mode'], 'heating')
+
+
+    async def test_amendment_transaction_no_duplicate(self):
+        self.journal.append({**self.event(10),"event_id":"x","recovery_status":"pending"})
+        await self.journal.async_flush(10)
+        self.journal.amend("x",{"recovery_status":"recovered","recovery_s":60})
+        self.disk.fail=True
+        with self.assertRaises(OSError):
+            await self.journal.async_flush(80)
+        self.assertEqual(self.journal.committed[0]["recovery_status"],"pending")
+        self.disk.fail=False
+        await self.journal.async_flush(80)
+        self.assertEqual(len(self.journal.committed),1)
+        self.assertEqual(self.journal.committed[0]["recovery_s"],60)
+        self.assertFalse(self.journal.amend("missing",{}))

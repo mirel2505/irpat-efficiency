@@ -136,3 +136,27 @@ class MonitorAdapterTests(unittest.IsolatedAsyncioTestCase):
         await monitor.async_sample(self.now())
         await monitor.async_stop()
         self.assertEqual([e['mode'] for e in self.disk.data['events']],['heating','dhw'])
+
+
+    async def test_defrost_recovery_persisted_without_duplicate(self):
+        self.topology["sources"][0].update(power_boundary_confirmed=True,
+                                         defrost_signed_power_entity="sensor.heat")
+        self.topology["telemetry"].append({"group":"sources","owner_id":"hp",
+                                         "role":"thermal_power","entity_id":"sensor.heat"})
+        monitor=self.defrost(self.hass,self.entry)
+        await monitor.async_start()
+        for active,e,supply,power in [(False,10,34,3600),(True,10.1,28,-3600),
+                                      (False,10.2,29,-3600),(False,10.3,34,3600)]:
+            self.state("binary_sensor.defrost","on" if active else "off")
+            self.state("sensor.energy",e,"kWh")
+            self.state("sensor.supply",supply,"°C")
+            self.state("sensor.heat",power,"W")
+            await monitor.async_sample(self.now())
+            self.stamp+=30
+        row=monitor.overview(self.topology)["hp"]
+        self.assertEqual(len(row["recent"]),1)
+        self.assertAlmostEqual(row["recent"][0]["thermal_extracted_kwh"],.03)
+        self.assertEqual(row["recent"][0]["recovery_s"],30)
+        self.assertAlmostEqual(row["recent"][0]["recovery_electric_kwh"],.1)
+        self.assertEqual(row["today"]["count"],1)
+        await monitor.async_stop()

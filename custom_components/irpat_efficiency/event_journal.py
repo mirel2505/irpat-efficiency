@@ -35,7 +35,7 @@ class EventJournal:
 
     def amend(self, event_id, fields):
         """Queue a replacement without mutating committed data before save."""
-        current = next((e for e in reversed(self.pending + []) if e.get("event_id") == event_id), None)
+        current = next((e for e in reversed(self.pending) if e.get("event_id") == event_id), None)
         if current is None:
             current = next((e for e in reversed(self.committed) if e.get("event_id") == event_id), None)
         if current is None:

@@ -58,3 +58,23 @@ class DefrostTests(unittest.TestCase):
 
     def test_repeated_off(self):
         self.assertEqual(self.sequence([(0,False,10,34),(30,False,11,33)]),[])
+
+
+    def test_signed_heat_extracted_and_missing_sample(self):
+        for power, expected in ((-3600, .06), (None, None)):
+            state=None
+            for t,active,q in ((0,False,3600),(30,True,-3600),(60,True,power),(90,False,-3600)):
+                state,event=observe(state,{"timestamp":t,"active":active,
+                    "thermal_w":q,"supply_c":34 if not active else 28},
+                    thermal_confirmed=True)
+            if expected is None:
+                self.assertIsNone(event["thermal_extracted_kwh"])
+            else:
+                self.assertAlmostEqual(event["thermal_extracted_kwh"],expected)
+                self.assertEqual(event["pre_defrost_supply_c"],34)
+
+    def test_unsigned_not_accepted(self):
+        state=None
+        for t,active in ((0,False),(30,True),(60,False)):
+            state,event=observe(state,{"timestamp":t,"active":active,"thermal_w":-1000})
+        self.assertIsNone(event["thermal_extracted_kwh"])

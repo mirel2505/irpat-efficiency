@@ -37,7 +37,14 @@ FIXTURE = {
                           "thermal_calculated_w": 2900, "electrical_w": 800,
                           "signed_power_ratio": 3.75, "cop_status": "observed_signed_ratio"}}},
     "energy_history": {"s": {"daily": {"electric_kwh": 8.25, "coverage": .8}}},
-    "defrost": {"s": {"recent": [], "pending_count": 1, "save_failed": True}},
+    "defrost": {"s": {"recent": [{"start":1795990000,"end":1795990300,"duration_s":300,
+                    "electric_kwh":.2,"observed_supply_drop_c":5,"thermal_extracted_kwh":.3,
+                    "recovery_status":"recovered","recovery_s":180,"recovery_electric_kwh":.15}],
+                    "pending_count": 1, "save_failed": True,
+                    "today":{"count":1,"duration_s":300,"duration_s_count":1,"electric_kwh":.2,
+                    "electric_kwh_count":1,"thermal_extracted_kwh":.3,"thermal_extracted_kwh_count":1,
+                    "recovered_count":1,"recovery_s":180,"recovery_s_count":1,
+                    "recovery_electric_kwh":.15,"recovery_electric_kwh_count":1}}},
     "mode_history": {"s": {"recent": [{"observed_at": 1795694400, "previous_mode": "off", "mode": "heating"}],
                            "pending_count": 0, "save_failed": False}},
     "thermal_diagnostics": {}, "history": {}, "building_reports": {},
@@ -160,6 +167,8 @@ def run_case(browser, language, width, dark):
     expect(panel.locator(".loop").get_by_text("0.00 l/min", exact=True)).to_be_visible()
     panel.get_by_role("button", name="Expert", exact=True).click()
     expect(panel.get_by_role("heading", name=word("Istoric degivrări","Defrost history"))).to_be_visible()
+    expect(panel.get_by_text(word("Căldură extrasă: 0.300 kWh","Heat extracted: 0.300 kWh"),exact=True)).to_be_visible()
+    expect(panel.get_by_text(word("Recuperare tur: 3.0 min","Supply recovery: 3.0 min"),exact=True)).to_be_visible()
     expect(panel.get_by_role("heading", name=word("Istoric regimuri raportate","Reported mode history"))).to_be_visible()
     profile = panel.locator("details.journal").filter(has=page.locator("summary").filter(has_text="Reference profile"))
     profile.locator("summary").click()
