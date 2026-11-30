@@ -6,6 +6,7 @@ from datetime import datetime
 
 from .energy_history import SLOT, append_interval, finite, meter_delta, period_dates, summarize
 from .paired_energy import matched_heat
+from .reported_counter import advance, summarize_reports
 
 
 class EnergyStore:
@@ -48,6 +49,12 @@ class EnergyStore:
                     segments.append({'signature': signature, 'ledger': {}})
                 segment = segments[-1]
                 ledger = segment['ledger']
+                if sample.get('report_deltas') is True:
+                    baseline = advance(segment.setdefault('reported_deltas', {}), self.baselines.get(sid),
+                                       sample, signature, now, timezone)
+                    if baseline is not None:
+                        baselines[sid] = baseline
+                    continue
                 pair_signature = sample.get('pair_signature')
                 pairs = segment.setdefault('pair_segments', [])
                 if not pairs or pairs[-1]['signature'] != pair_signature:
@@ -93,6 +100,8 @@ class EnergyStore:
                 row = summarize(ledger, first, stop, timezone=timezone, now=now)
                 # Do not reuse legacy unversioned ratios or mix measurement configurations.
                 row['modes'] = summarize(pair_ledger, first, stop, timezone=timezone, now=now)['modes']
+                if sample.get('report_deltas') is True:
+                    row['reported_deltas'] = summarize_reports(segment.get('reported_deltas', {}), first, stop, now)
                 if shared:
                     row['status'] = 'shared_meter'
                 result[sid][name] = row

@@ -11,7 +11,7 @@ class AccountingMeterTests(unittest.TestCase):
         cfg=t["sources"][1]["raw_fuel_meter"]
         state=SimpleNamespace(state="350",attributes={"unit_of_measurement":"L","state_class":"total_increasing"},last_updated=datetime.fromtimestamp(100,timezone.utc))
         self.assertEqual(raw_sample(state,cfg,100)["value"],350)
-        self.assertIsNone(raw_sample(state,cfg,161)["value"])
+        self.assertIsNone(raw_sample(state,cfg,86501)["value"])
         state.attributes["state_class"]="measurement"
         self.assertIsNone(raw_sample(state,cfg,100)["value"])
     def test_bad_units_and_overlap(self):

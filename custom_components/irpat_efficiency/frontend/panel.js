@@ -775,7 +775,10 @@ class IrpatEfficiencyPanel extends HTMLElement {
           const r=rows[key];if(!r)continue;
           const val=r.raw_unit?(r.raw_quantity==null?"—":r.raw_quantity.toFixed(3)+" "+(r.raw_unit==="m3"?"m³":r.raw_unit)):(r.fuel_kwh==null?"—":r.fuel_kwh.toFixed(2)+" kWh "+this.t("intrare","input"));
           const card=this.card(label,val);
-          card.append(this.node("small",this.t("Acoperire: ","Coverage: ")+(r.coverage==null?"—":(100*r.coverage).toFixed(1)+"%"),"muted"));
+          if(r.raw_unit){
+            card.append(this.node("small",this.t("Diferențe de index după data raportării: ","Counter differences by report date: ")+(r.raw_report_count||0),"muted"));
+            if(r.raw_cross_date_count)card.append(this.node("small",this.t("Include diferențe care traversează miezul nopții; nu este consumul exact al zilei.","Includes differences spanning midnight; not exact daily consumption."),"muted"));
+          }else card.append(this.node("small",this.t("Acoperire: ","Coverage: ")+(r.coverage==null?"—":(100*r.coverage).toFixed(1)+"%"),"muted"));
           if(r.current_tariff_cost){const c=r.current_tariff_cost;card.append(this.node("small",c.quantity.toFixed(3)+" "+c.unit+" · "+c.amount.toFixed(2)+" "+c.currency+" ("+this.t("tarif actual","current tariff")+")","muted"));}
           grid.append(card);
         }

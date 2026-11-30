@@ -65,7 +65,13 @@ class FuelMonitor:
                 raw = source.get("raw_fuel_meter") if not f.get("meter_entity") else None
                 row["fuel_kwh"] = None if raw else value
                 if raw:
-                    row.update(raw_quantity=value, raw_unit=raw["unit"], raw_kind=raw["kind"])
+                    reported = row.get("reported_deltas", {})
+                    row.update(raw_quantity=reported.get("quantity"), raw_unit=raw["unit"], raw_kind=raw["kind"],
+                               raw_report_count=reported.get("report_count", 0),
+                               raw_cross_date_count=reported.get("cross_date_count", 0))
+                    row["coverage"] = None
+                    if row["status"] != "shared_meter":
+                        row["status"] = "report_deltas" if reported.get("report_count") else "insufficient_data"
                 row.pop("modes", None)
                 row.pop("estimated_cost", None)
                 row["energy_basis"] = f.get("basis")
@@ -77,6 +83,13 @@ class FuelMonitor:
         rows = []
         for sid, segments in self.history.data.items():
             for i, seg in enumerate(segments):
+                signature = seg["signature"]
+                for day, row in sorted(seg.get("reported_deltas", {}).get("days", {}).items()):
+                    rows.append({"source_id": sid, "meter_segment": i, "meter_signature": signature,
+                                 "local_date": day, "fuel_kwh": None, "raw_quantity": row["quantity"],
+                                 "raw_kind": signature[3], "raw_unit": signature[4],
+                                 "basis": "closing_report_date", "report_count": row["report_count"],
+                                 "cross_date_count": row["cross_date_count"]})
                 for day, row in sorted(seg["ledger"].get("days", {}).items()):
                     signature = seg["signature"]
                     raw = len(signature) >= 5 and signature[2] == "raw_fuel"

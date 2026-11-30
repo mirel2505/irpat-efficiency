@@ -1,6 +1,7 @@
 """Optional raw fuel counters, independent of calorific value and billing."""
 from copy import deepcopy
 from .fuel_economics import UNIT_ALIASES, finite
+from .reported_counter import MAX_REPORT_GAP
 
 FUEL_UNITS = {"natural_gas": ("kWh", "m3"), "lpg": ("kWh", "m3", "L", "kg")}
 
@@ -38,7 +39,8 @@ def configure_raw_meter(topology, source_id, kind, entity_id, unit):
 
 def raw_sample(state, config, now):
     result = {"entity_id": config["entity_id"], "status": "unavailable", "value": None,
-              "timestamp": None, "signature_extra": ["raw_fuel", config["kind"], config["unit"]]}
+              "timestamp": None, "report_deltas": True,
+              "signature_extra": ["raw_fuel", config["kind"], config["unit"], "report_delta_v1"]}
     if state is None:
         return result
     reported = getattr(state, "last_reported", None) or state.last_updated
@@ -48,6 +50,6 @@ def raw_sample(state, config, now):
         value = float(state.state)
     except (ValueError, TypeError, OverflowError):
         return result
-    if meter_unit(state.attributes) == config["unit"] and finite(value) and 0 <= now-stamp <= 60:
+    if meter_unit(state.attributes) == config["unit"] and finite(value) and 0 <= now-stamp <= MAX_REPORT_GAP:
         result.update(status="reported", value=value)
     return result

@@ -33,3 +33,13 @@ no assignment of a shared meter to two sources. Configuration changes may
 restart the thermal analysis epoch. Raw meters must report frequently enough for
 the existing five-minute sampling policy (fresh within 60 seconds); sparse
 counters may show low coverage. No recorder backfill yet.
+
+## Increment 4 – slow raw fuel counters
+For raw gas/LPG counters only, use a separate report-dated delta segment. Keep
+the last accepted report in memory across unchanged polls for up to 24 h; accept
+new reports only within 5 minutes of their timestamp. Discard gaps over 24 h,
+resets, invalid readings and restart boundaries. Attribute a delta to the closing
+report's local date, with an explicit cross-midnight count; no interpolation,
+calendar coverage or COP. The previously experimental strict raw segment remains
+separate. Electricity and calibrated fuel keep existing strict sampling. Polling
+cannot detect transient resets or outages between polls; no historical backfill.
