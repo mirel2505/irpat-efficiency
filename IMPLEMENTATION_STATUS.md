@@ -2,6 +2,12 @@
 
 2026-11-27. This document describes the implemented development build, not a certified installation or a complete implementation of SPECIFICATION.md. The earlier percentages in ROADMAP.md are subjective estimates for the initial usable build, not measured percentages of the full specification or test completion.
 
+## Beta 3 increment (2026-11-30)
+
+Pre-release audit baseline [3bda70f](https://github.com/mirel2505/irpat-efficiency/commit/3bda70f7fa1c14129bce7d22f22a47d6f5abb67a): [425 tests and package checks](https://github.com/mirel2505/irpat-efficiency/actions/runs/46466712103), [Core compatibility](https://github.com/mirel2505/irpat-efficiency/actions/runs/46466711823), [Chromium](https://github.com/mirel2505/irpat-efficiency/actions/runs/46466711846) all passed. Exact release commit must separately pass all three workflows.
+
+Four dashboard sections; per-room temperature charts; manual and automatic energy ledgers with source attribution; raw fuel report-dated counters; hybrid economic scenarios; conditional signed defrost heat loss and observed supply recovery. See [Beta 3 technical notes](docs/BETA3_DEVELOPMENT.md). No new physical control capability or certified efficiency. Legacy storage identity retained; live update/rollback, measured real-installation performance, sparse-counter backfill and full-period matched efficiency remain open.
+
 ## Beta 2 increment (2026-11-30)
 
 Candidate source audit baseline [924c804](https://github.com/mirel2505/irpat-efficiency/commit/924c80497b5a687602a5e84fd09e8d54bb309e12) passed [calculation/package](https://github.com/mirel2505/irpat-efficiency/actions/runs/46407409608), [Core compatibility and legacy migration](https://github.com/mirel2505/irpat-efficiency/actions/runs/46407409622), and [Chromium](https://github.com/mirel2505/irpat-efficiency/actions/runs/46407409646) workflows. The exact release commit must separately pass all three workflows.

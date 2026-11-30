@@ -8,7 +8,7 @@ Local, advisory-only Home Assistant integration for hydronic radiant floor heati
 
 ## Stadiu / Status
 
-**Beta 2 — no stable release.** The tested baseline passed isolated Core, Chromium and archive recovery checks. Installation on the owner's Home Assistant requires explicit approval. See [implementation scope and release gates](../IMPLEMENTATION_STATUS.md) for the distinction between implemented functionality and the full product specification.
+**Beta 3 — no stable release.** The tested baseline passed isolated Core, Chromium and archive recovery checks. Installation on the owner's Home Assistant requires explicit approval. See [implementation scope and release gates](../IMPLEMENTATION_STATUS.md) for the distinction between implemented functionality and the full product specification.
 
 ## Funcționalități / Implemented in source
 
@@ -19,7 +19,7 @@ Local, advisory-only Home Assistant integration for hydronic radiant floor heati
 - Diagnostic termic pe zone, abatere comună și diferențe între camere, stabilitate observată, analiză climatică și răcire naturală cu confirmarea condițiilor de către utilizator. / Thermal balance, reviewed climate and natural cooling observations.
 - Puteri, diferență tur-retur, energie electrică, cost orientativ și raport energetic pe intervalele cu măsurători compatibile; jurnale de degivrare și regim. / Energy monitoring with measurement boundaries and coverage.
 - Punct de rouă și indicator de risc de condens, cu distincția dintre temperatura măsurată a suprafeței și temperatura apei. / Condensation review; independent physical protection remains necessary.
-- Rapoarte comparative ale clădirii, export JSON versionat și opt categorii CSV; pregătirea jurnalelor pentru backupul nativ HA. / Reviewed building reports, data export and native backup preparation.
+- Rapoarte comparative ale clădirii, export JSON versionat și zece categorii CSV; pregătirea jurnalelor pentru backupul nativ HA. / Reviewed building reports, data export and native backup preparation.
 
 No external AI or telemetry service is required. No service calls to physical heating/cooling equipment. A selected display mode does not change the equipment mode. Advice remains conditional on measurement coverage, accuracy, comparability and configured operating assumptions.
 
@@ -27,7 +27,7 @@ No external AI or telemetry service is required. No service calls to physical he
 
 After a validated installation, add the integration from Settings → Devices & services. Create a named installation, then open Configure and add floors and hydraulic zones before rooms, sources, manifolds, circuits and bindings. Select sensors using the native entity selectors; thermostats supply current_temperature, not setpoints. Set heating and cooling targets separately. Open the THERMELYVO sidebar and select Set up home for graphical guided configuration, automatic temperature suggestions, room editing and loop mapping. Confirmed changes are applied automatically. Advanced settings remain in the native Configure menu. The comfort dashboard exposes outdoor reference and quick room/all-room analysis targets. Heating advice uses two synchronized 24 h windows, ≥90% shared coverage per day, comparable outdoor averages, and explicit user review of operating conditions; directions are hypotheses, not certified setpoints. Beta 2 additionally offers bounded manual flow trials when eligible; read the [technical limitations](BETA2_DEVELOPMENT.md). Floors can be merged and imported selectively. The frontend asset URL is content-versioned to avoid stale browser modules; after updating, restart Home Assistant and reopen the sidebar. Open the THERMELYVO sidebar panel.
 
-Select Expert to see profiles, reviewed climate and inertia forms, mode/defrost journals, building reports and export. Record physical flow readings manually. Leave unavailable values empty. Do not confirm measurement boundaries, continuous operation or comparable conditions without evidence.
+Use Home for room charts and comfort, Circuits for manual readings, Energy for optional HA meters, manual records and hybrid cost scenarios, and Analysis for live diagnostics and defrost recovery. Select Expert for profiles, weather/inertia, building reports and export. See [Beta 3 measurement limitations](BETA3_DEVELOPMENT.md). Record physical flow readings manually. Leave unavailable values empty. Do not confirm measurement boundaries, continuous operation or comparable conditions without evidence.
 
 Temperature history samples every five minutes while HA is running; reports older than the provisional two-hour limit and future timestamps are excluded. Configuration edits restart eligible comparison history conservatively. A retained sample is not proof of a fresh physical sensor measurement. Do not interpret stability as certified hydraulic balance.
 
@@ -41,11 +41,11 @@ Use **Settings → System → Backups** and include Home Assistant settings. Kee
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirel2505&repository=irpat-efficiency&category=integration)
 
-**HACS:** Open the button above, add the custom repository as an Integration and choose Download. If needed, use HACS → three-dot menu → Custom repositories and add `https://github.com/mirel2505/irpat-efficiency`, category Integration. Select the pre-release `0.1.0-beta.2` (enable beta versions if needed). See [HACS custom repositories](https://hacs.dev/docs/faq/custom_repositories/).
+**HACS:** Open the button above, add the custom repository as an Integration and choose Download. If needed, use HACS → three-dot menu → Custom repositories and add `https://github.com/mirel2505/irpat-efficiency`, category Integration. Select the pre-release `0.1.0-beta.3` (enable beta versions if needed). See [HACS custom repositories](https://hacs.dev/docs/faq/custom_repositories/).
 
 **Home Assistant Marketplace (2026.11 onwards):** Settings → Marketplace → Add from link → enter the same repository URL, select Integration if prompted. See [official Marketplace documentation](https://www.home-assistant.io/integrations/marketplace/#custom-repositories). A downloadable version must be available; actual Marketplace installation remains unverified.
 
-Existing Beta 1 users: make a current backup, update the existing HACS integration and restart Core; do not remove or reset the entry. Legacy journal/history loading was tested in isolated Core, not in a live HAOS migration. Rolling back may require restoring a compatible backup; old code can overwrite the new review field.
+Existing Beta 1 and Beta 2 users: make a current backup, update the existing HACS integration and restart Core; do not remove or reset the entry. Legacy journal/history loading was tested in isolated Core, not in a live HAOS migration. Rolling back may require restoring a compatible backup; old code can overwrite new review or ledger fields.
 
 Make a current backup before installation. After download, restart Core if required, then add the integration under Settings → Devices & services → Add integration.
 

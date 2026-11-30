@@ -10,7 +10,7 @@
 
 Local, read-only thermal and energy analytics for Home Assistant.
 
-[![Public beta 2](https://img.shields.io/badge/THERMELYVO-0.1.0--beta.2-8b5cf6?style=flat-square)](https://github.com/mirel2505/irpat-efficiency/releases)
+[![Public beta 3](https://img.shields.io/badge/THERMELYVO-0.1.0--beta.3-8b5cf6?style=flat-square)](https://github.com/mirel2505/irpat-efficiency/releases)
 [![Calculation tests](https://github.com/mirel2505/irpat-efficiency/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mirel2505/irpat-efficiency/actions/workflows/tests.yml)
 [![Browser validation](https://github.com/mirel2505/irpat-efficiency/actions/workflows/browser.yml/badge.svg?branch=main)](https://github.com/mirel2505/irpat-efficiency/actions/workflows/browser.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2563eb?style=flat-square)](LICENSE)
@@ -55,7 +55,7 @@ A warm room and a cold room are not a reason to raise or lower the entire heatin
 
 ## Inside THERMELYVO
 
-The bilingual panel includes a compact comfort dashboard, guided configuration, room and circuit views, manual adjustment history and an expert analysis mode.
+The bilingual panel includes four compact dashboard sections (Home, Circuits, Energy, Analysis), guided configuration, room charts and an expert analysis mode.
 
 <table>
 <tr>
@@ -65,21 +65,22 @@ The bilingual panel includes a compact comfort dashboard, guided configuration, 
 <tr><td align="center"><b>Expert analytics</b><br>Heat-source and energy diagnostics</td><td align="center"><b>Guided setup</b><br>Configure your home step by step</td></tr>
 </table>
 
-<sub>Captured from the actual dev7 frontend in Chromium with fictional measurements and mocked Home Assistant responses. Click an image to enlarge.</sub>
+<sub>Earlier development UI screenshots captured in Chromium with fictional measurements and mocked Home Assistant responses; Beta 3 reorganizes the dashboard into four sections. Click an image to enlarge.</sub>
 
 - **Comfort:** room targets, temperature deviations and local history.
 - **Hydraulics:** manifolds, circuit flow records, adjustments and reference profiles; reviewed adjustment memory, weather-qualified effect analysis and conditional manual flow trials.
-- **Energy:** supply/return temperatures, thermal power, COP or measured energy ratios, consumption, costs and defrost history, where data supports them.
+- **Energy:** optional HA counters, manual electricity/gas/LPG records, 14-day electricity history, hybrid cost scenarios and conditional measured heat/electricity ratios.
+- **Defrost:** sampled duration, electrical consumption, signed heat extraction and observed supply recovery when supported by the sensors.
 - **Cooling:** temperature monitoring and dew-point/condensation indicators. Independent physical safeguards are still required.
 - **Data:** reviewed reports, CSV/JSON export and native Home Assistant backup preparation.
 
 ## Installation
 
-> **Beta 2 — not a stable release.** Install on a test system first and make a current Home Assistant backup.
+> **Beta 3 — not a stable release.** Install on a test system first and make a current Home Assistant backup.
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirel2505&repository=irpat-efficiency&category=integration)
 
-1. Add this repository as a custom **Integration** in HACS and select `0.1.0-beta.2` from the available pre-release versions (enable beta versions if needed).
+1. Add this repository as a custom **Integration** in HACS and select `0.1.0-beta.3` from the available pre-release versions (enable beta versions if needed).
 2. Restart Home Assistant if required.
 3. Go to **Settings → Devices & services → Add integration**, search for **THERMELYVO**, and add it.
 4. Open **THERMELYVO** in the sidebar and select **Set up home** to configure your rooms, circuits, heat sources and sensors.
@@ -113,3 +114,5 @@ If this project helps you, voluntary contributions support development and maint
 Open source under the [GNU GPL v3.0](LICENSE).
 
 </div>
+
+Beta 3 energy and interface changes, measurement limits and audit notes: [technical notes](docs/BETA3_DEVELOPMENT.md). Existing Beta 2 hydraulic restrictions still apply.

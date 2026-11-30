@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.0-beta.3 — Energy, hybrid analytics and compact dashboard (2026-11-30)
+
+Experimental pre-release; not a stable or certified commissioning tool.
+
+### New in Beta 3
+- Four compact dashboard sections: Home, Circuits, Energy and Analysis. Simple and Expert views retained.
+- Room temperature charts with current target, separate outdoor history, coverage and missing-data gaps (24/48/72 hours or seven days); 14-day observed electricity history.
+- Optional manual consumption and expense ledger for electricity, natural gas and LPG, with source attribution, quantities, RON/EUR, optional bill period, editing, deletion and CSV/JSON export. Refills and consumption remain distinct; no mandatory daily entries or smart meter.
+- Optional cumulative gas/LPG sensors from Home Assistant without mandatory calorific conversion; report-dated differences for slow counters, not exact daily consumption.
+- Hybrid cost scenario calculator with explicit fuel conversion, efficiency, COP, tariff and auxiliary consumption; separate observed partial heat/electricity ratio and estimated cost.
+- Defrost heat extraction from explicitly confirmed signed thermal power, plus observed supply-temperature recovery and electricity used during recovery. Missing measurements are not zero.
+- Guards against conflicting meter configuration, stale signed-power confirmation and unsaved manual records during dashboard navigation.
+- Header version taken from the installed manifest.
+
+### Update / Actualizare
+Make a current Home Assistant backup, update the existing HACS integration to `0.1.0-beta.3`, restart Home Assistant and reopen the sidebar. Do not remove the integration or reset configuration. Keep a compatible backup for rollback: older code may overwrite new ledger or review fields. The domain, entry identifiers and existing storage keys remain unchanged.
+
+RO: Fă un backup, actualizează integrarea existentă prin HACS, repornește Home Assistant și verifică datele păstrate. Nu șterge integrarea și nu reseta configurarea.
+
+### Validation and limitations
+The pre-release audit baseline 3bda70f passed 425 unit tests, 17 static UI contracts, Chromium and isolated HA Core compatibility workflows. Publication is gated on all three workflows passing on the exact release commit. Real HAOS update, field measurements and long-term operation still need validation. Slow raw counters use a provisional maximum 24-hour gap and closing-report date; no historical backfill or interpolation. Recovery uses a provisional 0.3°C tolerance and 60-minute limit, not whole-home recovery or proven extra consumption. Manual and automatic ledgers are not summed; no FX, automatic switching, whole-period COP guarantee or physical equipment commands. See [technical notes](docs/BETA3_DEVELOPMENT.md).
+
 ## 0.1.0-beta.2 — Adaptive hydraulic analysis (2026-11-30)
 
 Experimental pre-release; not a stable or certified commissioning tool.
