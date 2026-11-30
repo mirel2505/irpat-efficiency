@@ -168,10 +168,10 @@ def apply_effect_guard(row, effect):
         return
     status = effect["status"]
     if status == "observed_effect":
-        if effect["outcome"] == "improved" and room["direction"] == effect["flow_direction"]:
+        if (effect["outcome"] == "improved" and room["direction"] == effect["flow_direction"]
+                and effect.get("saved_review", {}).get("decision") == "keep"):
             return
-    elif status not in ("awaiting_effect", "insufficient_effect_history",
-                        "effect_weather_not_comparable"):
+    elif status == "no_adjustment":
         return
     room["original_direction"] = room["direction"]
     room["direction"] = "observe"

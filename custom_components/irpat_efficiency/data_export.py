@@ -32,6 +32,7 @@ def capture(entry_id, name, topology, runtime, now):
         'energy_history': energy.history.data,
         'fuel': energy.fuel.export() if getattr(energy, 'fuel', None) else [],
         'hydraulics': get('journals').entries, 'profiles': get('profiles').profiles,
+        'adjustment_reviews': getattr(get('journals'), 'reviews', []),
         'observations': reports['observations'], 'comparisons': reports['reports'],
         'defrost': defrost.committed, 'modes': modes.committed,
         'storage_status': {'temperature_save_failed': history.save_failed,

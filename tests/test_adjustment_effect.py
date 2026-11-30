@@ -89,6 +89,10 @@ class AdjustmentEffectTests(unittest.TestCase):
 
     def test_improved_allows_same_direction_not_reversal(self):
         effect = self.effect()
+        row = {"rooms": {self.a: {"direction": "decrease"}}}
+        apply_effect_guard(row, effect)
+        self.assertEqual(row["rooms"][self.a]["direction"], "observe")
+        effect["saved_review"] = {"decision": "keep"}
         for direction, expected in (("decrease", "decrease"), ("increase", "observe")):
             row = {"rooms": {self.a: {"direction": direction}}}
             apply_effect_guard(row, effect)
