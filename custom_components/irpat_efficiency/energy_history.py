@@ -91,3 +91,11 @@ def period_dates(today):
     tomorrow = today + timedelta(days=1)
     return {'daily': (today, tomorrow), 'weekly': (today-timedelta(days=today.weekday()), tomorrow),
             'monthly': (today.replace(day=1), tomorrow), 'annual': (today.replace(month=1, day=1), tomorrow)}
+
+
+def daily_period_dates(today, days=14):
+    """Bounded local calendar chart intervals; today's period is partial."""
+    if type(days) is not int or not 1 <= days <= 31:
+        raise ValueError("invalid_daily_period")
+    return {day.isoformat(): (day, day + timedelta(days=1))
+            for day in (today - timedelta(days=i) for i in range(days-1, -1, -1))}

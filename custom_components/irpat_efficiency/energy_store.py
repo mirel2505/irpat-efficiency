@@ -74,8 +74,9 @@ class EnergyStore:
                 self.data = prospective
             self.baselines = baselines
 
-    def overview(self, samples, now, timezone):
-        dates = period_dates(datetime.fromtimestamp(now, timezone).date())
+    def overview(self, samples, now, timezone, *, dates=None):
+        if dates is None:
+            dates = period_dates(datetime.fromtimestamp(now, timezone).date())
         result = {}
         counts = Counter(s['entity_id'] for s in samples.values())
         for sid, sample in samples.items():

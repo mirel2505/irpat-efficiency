@@ -1,5 +1,6 @@
 """Read-only optional electricity meter collection."""
 import logging
+from datetime import datetime
 
 from homeassistant.helpers.event import async_track_utc_time_change
 from homeassistant.helpers.storage import Store
@@ -8,6 +9,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .storage_identity import storage_key
 from .energy_store import EnergyStore
+from .energy_history import daily_period_dates
 from .fuel_monitor import FuelMonitor
 from .mode_history import observation
 from .paired_energy import pair_signature
@@ -95,6 +97,20 @@ class EnergyMonitor:
             return result
         except ValueError:
             return {}
+
+    def daily_overview(self, topology, telemetry):
+        """Fourteen local dates of committed observations; no gap filling."""
+        tz = dt_util.get_time_zone(self.hass.config.time_zone)
+        if tz is None:
+            return {}
+        now = dt_util.utcnow().timestamp()
+        dates = daily_period_dates(datetime.fromtimestamp(now, tz).date())
+        try:
+            rows = self.history.overview(self.meter_samples(topology, telemetry), now, tz, dates=dates)
+        except ValueError:
+            return {}
+        return {sid: [{"date": date, **row} for date, row in periods.items()]
+                for sid, periods in rows.items()}
 
     async def async_stop(self):
         if self.cancel:

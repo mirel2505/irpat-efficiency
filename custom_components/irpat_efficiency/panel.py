@@ -136,6 +136,7 @@ def ws_overview(hass, connection, msg):
                          "mode_history": mode_monitor.overview(topology) if mode_monitor else {},
                          "building_reports": reports.overview() if reports else {},
                          "energy_history": energy.overview(topology, telemetry) if energy else {},
+                         "energy_daily": energy.daily_overview(topology, telemetry) if energy else {},
                          "energy_save_failed": energy.save_failed if energy else False,
                          "fuel_history": energy.fuel.overview(topology, dt_util.utcnow().timestamp(), dt_util.get_time_zone(hass.config.time_zone)) if energy and dt_util.get_time_zone(hass.config.time_zone) else {},
                          "fuel_save_failed": energy.fuel_save_failed if energy else False,
