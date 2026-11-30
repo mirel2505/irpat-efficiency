@@ -37,6 +37,10 @@ function runPanelTests(source) {
   ]);
   checks.push(equal(days.map(d=>d.value),[0,null,9.5,null],"daily chart distinguishes zero, missing, partial and shared"));
   checks.push(equal(days.map(d=>d.complete),[true,false,false,false],"daily chart retains coverage status"));
+  const records=instance.recorderPoints([{s:"71.6",lu:10,a:{unit_of_measurement:"°F"}},{s:"unknown",lu:20,a:{unit_of_measurement:"°C"}},{s:"22",lu:30,a:{}},{s:"20",lu:5,a:{unit_of_measurement:"°C"}}],"sensor.room",10,40);
+  checks.push(equal(records.length,1,"Recorder excludes invalid, out-of-range and unknown-unit states"));
+  checks.push(equal(Math.round(records[0][1]*10)/10,22,"Recorder uses historical unit conversion"));
+  checks.push(equal(instance.recorderPoints([{s:"heat",lu:12,a:{current_temperature:21,temperature_unit:"°C"}}],"climate.room",10,40),[[12,21]],"Recorder thermostat actual temperature"));
   return checks;
 }
 const source=readFileSync(new URL("../custom_components/irpat_efficiency/frontend/panel.js",import.meta.url),"utf8");

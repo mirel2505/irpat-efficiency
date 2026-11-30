@@ -702,6 +702,68 @@ class IrpatEfficiencyPanel extends HTMLElement {
     filter.addEventListener("change",show);sourceFilter.addEventListener("change",show);show();return box;
   }
 
+  recorderPoints(rows,entity,start,end) {
+    const points=[];
+    for(const row of Array.isArray(rows)?rows:[]){
+      const t=Number.isFinite(row.lu)?row.lu:Date.parse(row.last_updated)/1000;
+      const a=row.a??row.attributes??{},state=row.s??row.state;
+      if(!Number.isFinite(t)||t<start||t>end||["unknown","unavailable"].includes(state))continue;
+      const raw=entity.startsWith("climate.")?a.current_temperature:state;
+      const unit=entity.startsWith("climate.")?a.temperature_unit:a.unit_of_measurement;
+      if(raw===null||raw===undefined||typeof raw==="boolean"||String(raw).trim()==="")continue;
+      let v=Number(raw);if(!Number.isFinite(v))continue;
+      if(["°F","F"].includes(unit))v=(v-32)*5/9;
+      else if(unit==="K")v-=273.15;
+      else if(!["°C","C"].includes(unit))continue;
+      if(v>=-60&&v<=100)points.push([t,v]);
+    }
+    return points.sort((a,b)=>a[0]-b[0]);
+  }
+
+  recorderHistory(entry,room) {
+    const bindings=(entry.topology.bindings||[]).filter(b=>b.room_id===room.id);
+    if(!bindings.length)return this.node("div");
+    const box=this.node("details",undefined,"journal recorder-history");
+    box.append(this.node("summary",this.t("Istoric din HA Recorder","History from HA Recorder")));
+    box.append(this.node("p",this.t("Citiri brute deja existente în HA, inclusiv dinainte de instalare. Separat de istoricul THERMELYVO; nu se aplică offsetul actual și nu se folosesc pentru recomandări.","Existing raw HA readings, including before installation. Separate from THERMELYVO history; current offsets are not applied and readings are not used for advice."),"muted"));
+    const sensor=this.node("select");sensor.setAttribute("aria-label",this.t("Senzor Recorder","Recorder sensor"));
+    for(const b of bindings)sensor.append(new Option(b.name+" ("+b.entity_id+")",b.entity_id));
+    const period=this.node("select");period.setAttribute("aria-label",this.t("Interval Recorder","Recorder period"));
+    for(const h of [24,48,72,168])period.append(new Option(h===168?this.t("7 zile","7 days"):h+" h",h));
+    const btn=this.node("button",this.t("Citește istoricul HA","Read HA history"));btn.type="button";
+    const output=this.node("div");box.append(sensor,period,btn,output);
+    let seq=0;
+    const invalidate=()=>{seq++;output.replaceChildren();};
+    sensor.addEventListener("change",invalidate);period.addEventListener("change",invalidate);
+    btn.addEventListener("click",async()=>{
+      if(btn.disabled)return;
+      const id=++seq,eid=sensor.value,end=Date.now()/1000,start=end-Number(period.value)*3600;
+      btn.disabled=true;output.replaceChildren(this.node("p",this.t("Se citesc datele…","Reading history…")));
+      try{
+        const result=await this._hass.callWS({type:"history/history_during_period",start_time:new Date(start*1000).toISOString(),
+          end_time:new Date(end*1000).toISOString(),entity_ids:[eid],include_start_time_state:false,
+          significant_changes_only:true,minimal_response:false,no_attributes:false});
+        if(id!==seq||!box.isConnected)return;
+        const points=this.recorderPoints(result?.[eid],eid,start,end);
+        if(!points.length){output.replaceChildren(this.node("p",this.t("Nu există citiri compatibile în Recorder. Verifică retenția, unitatea istorică și excluderile.","No compatible Recorder readings. Check retention, historical unit and exclusions."),"muted"));return;}
+        const svgNode=(tag,attrs,txt)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(txt!==undefined)e.textContent=txt;return e;};
+        let lo=Infinity,hi=-Infinity;for(const [,v] of points){lo=Math.min(lo,v);hi=Math.max(hi,v);}
+        const low=Math.floor(lo)-.5,high=Math.ceil(hi)+.5,x=t=>40+280*(t-start)/(end-start),y=v=>8+100*(high-v)/(high-low);
+        const svg=svgNode("svg",{viewBox:"0 0 334 132",role:"img","aria-label":this.t("Citiri brute Recorder","Raw Recorder readings")});
+        for(const v of [low,(low+high)/2,high])svg.append(svgNode("line",{x1:40,x2:320,y1:y(v),y2:y(v),stroke:"var(--divider-color)"}),svgNode("text",{x:35,y:y(v)+3,"text-anchor":"end","font-size":10,fill:"currentColor"},v.toFixed(1)+"°"));
+        // Bounded display sampling only; extrema/count use all compatible records.
+        const stride=Math.max(1,Math.ceil(points.length/2000));
+        for(let i=0;i<points.length;i+=stride)svg.append(svgNode("circle",{cx:x(points[i][0]),cy:y(points[i][1]),r:1.6,fill:"var(--ir-accent)"}));
+        svg.append(svgNode("text",{x:40,y:125,fill:"currentColor","font-size":10},new Date(start*1000).toLocaleDateString()),svgNode("text",{x:320,y:125,fill:"currentColor","font-size":10,"text-anchor":"end"},new Date(end*1000).toLocaleDateString()));
+        const plot=this.node("div",undefined,"temperature-plot");plot.append(svg);
+        output.replaceChildren(plot,this.node("p",this.t("Citiri compatibile: ","Compatible records: ")+points.length+" · Min / Max: "+lo.toFixed(1)+" / "+hi.toFixed(1)+" °C"),
+          this.node("small",this.t("Puncte de schimbare a stării, nu eșantioane regulate sau dovadă de acoperire. Graficul nu unește golurile; la multe puncte afișarea este redusă.","State-change records, not regular samples or proof of coverage. Gaps are not connected; dense displays are reduced."),"muted"));
+      }catch(error){if(id===seq&&box.isConnected)output.replaceChildren(this.node("p",this.t("Recorder/History indisponibil sau acces refuzat. Istoricul local rămâne disponibil.","Recorder/History unavailable or access denied. Local history remains available."),"muted"));}
+      finally{btn.disabled=false;}
+    });
+    return box;
+  }
+
   roomChart(entry,room) {
     const box=this.node("details",undefined,"journal temperature-chart");
     box.append(this.node("summary",this.t("Grafic temperaturi","Temperature chart")));
@@ -1729,7 +1791,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       ["Recomandări și stabilizare","Advice and settling","Algoritmul solicită minimum 48 h de observație și 90% citiri comune pe fiecare zi eligibilă. Nu regla repetat în perioada de stabilizare. Compară abaterile relative și condițiile meteo. Valorile de probă sunt orientative, nu comenzi sau garanții.","The algorithm requires at least 48 h of observation and 90% common readings per eligible day. Avoid repeated adjustments during settling. Compare relative errors and weather. Trial values are advisory, not commands or guarantees."],
       ["Curba de compensare meteo","Weather compensation curve","Dacă toate camerele sunt aproximativ echilibrate, dar prea reci sau prea calde, verifică nivelul curbei în condiții comparabile. O singură cameră rece nu justifică ridicarea curbei pentru toată casa. Nu interpreta o abatere de 1°C ca o modificare obligatorie de 1°C pe tur.","If rooms are relatively balanced but all too cold or warm, review curve level under comparable conditions. One cold room does not justify raising the whole-house curve. A 1°C error does not imply a mandatory 1°C supply adjustment."],
       ["Senzori, calibrare și toleranță","Sensors, calibration and tolerance","Folosește temperatura reală, nu ținta termostatului. Corecția locală se adaugă după conversia în °C, fără modificarea entității HA. Verifică senzorul cu o referință adecvată. Toleranța individuală schimbă indicatorul de confort, nu pragurile de reglaj. Modificările de configurație reiau colectarea eligibilă.","Use actual temperature, not the thermostat target. Local correction is added after °C conversion without modifying HA entities. Verify with a suitable reference. Individual tolerance changes comfort display, not adjustment thresholds. Configuration changes restart eligible collection."],
-      ["Istoric și acoperirea datelor","History and coverage","Datele lipsă nu sunt zero. Istoricul detaliat păstrează 8 zile, iar mediile zilnice eligibile până la 365 zile UTC încheiate. Nu se inventează date anterioare instalării. Mediile pe termen lung pot proveni din configurații diferite și nu sunt folosite la reglaje.","Missing data is not zero. Detailed history retains eight days and eligible daily means up to 365 completed UTC days. No invented pre-installation readings. Long-term means can span configurations and are not used for adjustments."],
+      ["Istoric și acoperirea datelor","History and coverage","Datele lipsă nu sunt zero. Istoricul detaliat păstrează 8 zile, iar mediile zilnice eligibile până la 365 zile UTC încheiate. Nu se inventează date anterioare instalării. Citirile brute din Recorder pot fi consultate separat. Mediile pe termen lung pot proveni din configurații diferite și nu sunt folosite la reglaje.","Missing data is not zero. Detailed history retains eight days and eligible daily means up to 365 completed UTC days. No invented pre-installation readings. Existing raw Recorder readings can be viewed separately. Long-term means can span configurations and are not used for adjustments."],
       ["Consum electric, gaz și GPL","Electricity, gas and LPG","În Energie poți salva facturi sau cantități oricând. Alege kWh, m³, litri sau kg conform combustibilului, și lei/euro. Alimentarea rezervorului nu înseamnă consum. Contoarele HA trebuie să reprezinte indexul cumulativ, nu puterea sau nivelul rezervorului. Datele manuale și automate nu se însumează.","In Energy you can record bills or quantities whenever you choose. Select kWh, m³, liters or kg as applicable, and RON/EUR. A refill is not consumption. HA counters must represent cumulative consumption, not power or tank level. Manual and automatic records are not summed."],
       ["COP, putere și energie","COP, power and energy","Puterea se exprimă în W/kW, energia în kWh. Raportul Q/E agregat este energia termică asociată împărțită la energia electrică asociată. Acoperirea redusă sau excluderea ACM, standby și degivrare înseamnă că raportul nu este COP integral. Nu media rapoarte instantanee pentru consumul lunar.","Power is W/kW; energy is kWh. Aggregated Q/E is matched thermal energy divided by matched electricity. Low coverage or excluding DHW, standby and defrost means the ratio is not full-period COP. Do not average instantaneous ratios for monthly performance."],
       ["Sistem hibrid","Hybrid system","Asociază fiecare sursă cu zonele și contoarele sale. Calculatorul compară ipoteze de tarif, COP, putere calorifică și randament pe aceeași bază. Nu stabilește automat temperatura de comutare. Reglajele cantitative hibride cer dovezi de funcționare alternativă și izolare; nu se aplică funcționării simultane.","Link each source to its zones and meters. The calculator compares tariff, COP, calorific value and efficiency assumptions on consistent bases. It does not choose a switching temperature automatically. Quantitative hybrid trials require alternate-operation isolation evidence; simultaneous operation is unsupported."],
@@ -2025,7 +2087,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
           const tf=this.setupForm(detail,this.t("Aplică ținta","Apply target"),()=>this.quickTargets(entry,[room.id],Number(targetInput.value)));
           tf.form.classList.add("balance-form");
           const targetInput=this.setupField(tf.form,this.t("Temperatură dorită (°C)","Desired temperature (°C)"),"number",target??22);targetInput.min=5;targetInput.max=40;targetInput.step=.1;targetInput.required=true;tf.finish();
-          detail.append(this.roomChart(entry,room));
+          detail.append(this.roomChart(entry,room),this.recorderHistory(entry,room));
           const hist=entry.history?.[room.id];
           const stats=hist?.windows?.[this.historyHours];
           if(hist){

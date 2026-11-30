@@ -30,3 +30,14 @@ Dedicated fifth navigation page, searchable bilingual local tutorials covering
 setup, hydraulics, weather compensation, calibration, history, energy and fuel,
 COP, hybrid systems, defrost, cooling and backup. No external requests for
 tutorial content. Documentation/issue links open only when selected.
+
+## Increment 4 — existing HA Recorder history, read-only
+Use HA's native history/history_during_period WebSocket query for a single
+configured room temperature binding and a bounded 24/48/72-hour or seven-day
+window. No synthetic start state, no minimal response, historical units
+required; climate actual temperature only. Render raw recorded change points,
+not a continuous series or coverage claim. No automatic queries, no storage,
+no retrospective calibration or backfilling the recommendation ledger.
+This is on-demand Recorder viewing, not yet a persistent import. HA History
+must be enabled and Recorder retention/exclusions determine availability.
+Native API reference: https://github.com/home-assistant/core/blob/dev/homeassistant/components/history/websocket_api.py

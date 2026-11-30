@@ -23,6 +23,7 @@ FIXTURE = {
         "sources": [{"id": "s", "name": "Heat pump", "source_type": "heat_pump","zone_ids":["z"]},
                     {"id":"b","name":"Boiler","source_type":"gas","zone_ids":["z"]}],
         "outdoor_entity_id": "sensor.test_outdoor",
+        "bindings":[{"id":"tb","name":"Room sensor","room_id":"r","entity_id":"sensor.room"}],
     },
     "room_temperatures": {"r": {
         "readings": [{"name": "Sensor", "temperature_c": 21.5, "age_seconds": 20, "status": "reported"}],
@@ -62,6 +63,7 @@ MOCK = """({entry, language}) => {
       window.requests.push(request);
       switch(request.type) {
         case 'irpat_efficiency/overview': return [entry];
+        case 'history/history_during_period': return {'sensor.room':[{s:'21.2',lu:Date.now()/1000-60,a:{unit_of_measurement:'°C'}},{s:'unavailable',lu:Date.now()/1000-30,a:{unit_of_measurement:'°C'}}]};
         case 'irpat_efficiency/room_chart': return {start:0,end:1200,step_seconds:300,points:[[0,20,2],[300,21,1],[600,null,null],[900,22,0]],target_c:22,room_coverage:.75,outdoor_coverage:.75};
         case 'irpat_efficiency/configuration':
           entry.topology.bindings ||= [];
@@ -134,6 +136,11 @@ def run_case(browser, language, width, dark):
     assert chart.locator("circle").count()==2
     chart.get_by_label(word("Perioadă grafic","Chart period")).select_option("168")
     page.wait_for_function("window.requests.some(r=>r.type==='irpat_efficiency/room_chart'&&r.hours===168)")
+    recorder=panel.locator(".recorder-history")
+    recorder.locator("summary").click()
+    recorder.get_by_role("button",name=word("Citește istoricul HA","Read HA history")).click()
+    expect(recorder.locator("svg circle")).to_have_count(1)
+    assert page.evaluate("window.requests.find(r=>r.type==='history/history_during_period').entity_ids[0]")=="sensor.room"
     panel.locator(".room-tile .room-detail > summary").click()
     expect(panel.get_by_role("heading", name=word("Echilibrul casei","Home comfort"), exact=True)).to_be_visible()
     expect(panel.get_by_role("heading", name=word("Următorul pas","Next step"), exact=True)).to_be_visible()
@@ -267,7 +274,7 @@ def run_case(browser, language, width, dark):
     assert set(page.evaluate("window.requests.map(r=>r.type)")) <= {
         "irpat_efficiency/overview", "irpat_efficiency/journal_append", "irpat_efficiency/manual_energy", "irpat_efficiency/room_chart", "irpat_efficiency/hybrid_cost",
         "irpat_efficiency/profile_review", "irpat_efficiency/export_data",
-        "irpat_efficiency/configuration", "irpat_efficiency/configuration_action"}
+        "irpat_efficiency/configuration", "irpat_efficiency/configuration_action", "history/history_during_period"}
     context.close()
     print(f"PASS: Chromium {language}, {width}px, {'dark' if dark else 'light'}; journal, expert, profile, download")
 
