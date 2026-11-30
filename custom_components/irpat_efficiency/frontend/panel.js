@@ -590,6 +590,39 @@ class IrpatEfficiencyPanel extends HTMLElement {
     return box;
   }
 
+  dailyEnergyRows(rows) {
+    return (Array.isArray(rows)?rows:[]).filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.date))
+      .map(r=>({date:r.date,value:r.status!=="shared_meter"&&Number.isFinite(r.electric_kwh)&&r.electric_kwh>=0?r.electric_kwh:null,
+        coverage:Number.isFinite(r.coverage)&&r.coverage>=0&&r.coverage<=1?r.coverage:null,
+        complete:r.status==="complete"}));
+  }
+
+  dailyEnergyChart(entry,source) {
+    const rows=this.dailyEnergyRows(entry.energy_daily?.[source.id]);
+    if(!rows.length)return this.node("div");
+    const detail=this.node("details",undefined,"energy-chart journal");
+    detail.append(this.node("summary",this.t("Consum zilnic · ultimele 14 zile","Daily consumption · last 14 days")));
+    const max=Math.max(0,...rows.map(r=>r.value??0));
+    const chart=this.node("div",undefined,"energy-chart-rows");
+    for(const r of rows){
+      const row=this.node("div",undefined,"energy-chart-row");
+      row.append(this.node("span",r.date.slice(8,10)+"."+r.date.slice(5,7)));
+      const track=this.node("div",undefined,"energy-chart-track");
+      if(r.value!==null){
+        const bar=this.node("div",undefined,r.complete?"energy-chart-bar":"energy-chart-bar partial");
+        bar.style.width=(max>0?100*r.value/max:0)+"%";track.append(bar);
+      }else track.classList.add("missing");
+      track.setAttribute("aria-hidden","true");row.append(track);
+      const value=this.node("span",r.value===null?"—":r.value.toFixed(2)+" kWh","energy-chart-value");
+      row.append(value);
+      row.append(this.node("small",r.coverage===null?"—":Math.round(r.coverage*100)+"%","energy-chart-coverage"));
+      row.title=r.date+" · "+this.t("Acoperire","Coverage")+": "+(r.coverage===null?"—":(r.coverage*100).toFixed(1)+"%");
+      chart.append(row);
+    }
+    detail.append(chart,this.node("p",this.t("Barele reprezintă energia observată, nu estimarea unei zile complete. Acoperirea este raportată la perioada scursă pentru ziua curentă. — = fără date; 0 = consum zero observat.","Bars show observed energy, not estimates of complete days. Today's coverage refers to elapsed time. — = missing data; 0 = observed zero consumption."),"muted"));
+    return detail;
+  }
+
   energyHistory(entry) {
     const history=entry.energy_history||{};
     const box=this.node("section",undefined,"card");
@@ -629,7 +662,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         }
         grid.append(card);
       }
-      box.append(grid);
+      box.append(grid,this.dailyEnergyChart(entry,source));
     }
     box.append(this.node("p",this.t("Doar consumul observat din contorul configurat. Golurile nu sunt estimate. Totalurile folosesc calendarul local și alocarea aproximativă la intervale de 5 minute; după schimbarea contorului se afișează segmentul curent. Raportul Q/E utilizează numai configurația de măsurare confirmată curentă. Raportul Q/E folosește numai intervalele asociate și căldura estimată din puterea termică. Exclude ACM, standby, tranzițiile și degivrarea raportată separat; nu reprezintă COP-ul integral al perioadei.","Only observed consumption from the configured meter. Gaps are not estimated. Totals use local calendar dates and approximate five-minute allocation; after meter replacement the current segment is shown. Q/E uses only the current confirmed measurement configuration. The Q/E ratio uses matched intervals and heat estimated from thermal power. DHW, standby, transitions and separately reported defrost are excluded; this is not the full-period COP."),"muted"));
     return box;
@@ -1460,6 +1493,15 @@ class IrpatEfficiencyPanel extends HTMLElement {
       .grid{gap:6px;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));margin:6px 0}
       .card{padding:10px;margin-bottom:8px;border-radius:12px;box-shadow:none;backdrop-filter:none;min-width:0}
       .grid>.card{margin:0}
+      .metric>small{display:block;margin-top:3px}
+      .energy-chart{margin:8px 0 14px;padding:8px;border:1px solid var(--divider-color);border-radius:10px}
+      .energy-chart-rows{display:grid;gap:6px;margin-top:10px}
+      .energy-chart-row{display:grid;grid-template-columns:38px minmax(20px,1fr) 82px 36px;gap:6px;align-items:center;font-size:.78rem}
+      .energy-chart-track{height:10px;background:var(--divider-color);border-radius:4px;overflow:hidden}
+      .energy-chart-bar{height:100%;background:var(--primary-color);border-radius:4px}
+      .energy-chart-bar.partial{opacity:.55}
+      .energy-chart-track.missing{background:transparent;border:1px dashed var(--divider-color);box-sizing:border-box}
+      .energy-chart-value,.energy-chart-coverage{text-align:right;font-variant-numeric:tabular-nums}
       .metric{padding:7px 9px;overflow-wrap:anywhere}
       .metric>.muted{font-size:.79rem;line-height:1.25}
       .metric strong{font-size:1.2rem;line-height:1.2;margin-top:3px;font-variant-numeric:tabular-nums}

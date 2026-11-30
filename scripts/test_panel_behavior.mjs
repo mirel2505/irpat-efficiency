@@ -27,6 +27,15 @@ function runPanelTests(source) {
   checks.push(equal(instance.flowSummary(circuits,{a:"1.2",b:""}),{count:1,total:1.2,complete:false},"partial sum is not total"));
   checks.push(equal(instance.journalFlowValue({state:"25",attributes:{unit_of_measurement:"L/min"}}),1.5,"source flow conversion"));
   checks.push(equal(instance.journalFlowValue({state:"unavailable",attributes:{unit_of_measurement:"m³/h"}}),null,"unavailable flow is not zero"));
+  const days=instance.dailyEnergyRows([
+    {date:"2026-11-28",electric_kwh:0,coverage:1,status:"complete"},
+    {date:"2026-11-29",electric_kwh:null,coverage:0,status:"insufficient_data"},
+    {date:"2026-11-30",electric_kwh:9.5,coverage:.6,status:"partial"},
+    {date:"2026-11-27",electric_kwh:20,coverage:1,status:"shared_meter"},
+    {date:"bad",electric_kwh:1,coverage:1}
+  ]);
+  checks.push(equal(days.map(d=>d.value),[0,null,9.5,null],"daily chart distinguishes zero, missing, partial and shared"));
+  checks.push(equal(days.map(d=>d.complete),[true,false,false,false],"daily chart retains coverage status"));
   return checks;
 }
 const source=readFileSync(new URL("../custom_components/irpat_efficiency/frontend/panel.js",import.meta.url),"utf8");
