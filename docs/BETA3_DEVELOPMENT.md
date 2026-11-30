@@ -64,3 +64,12 @@ counter consumption, not excess consumption. Other heat sources can affect
 supply recovery; no causal claims or whole-house energy recovery claim.
 Recovery amendments persist transactionally by event ID. Today's metrics group
 cycles by local end date, showing measurement counts; no missing data as zero.
+
+## Increment 7 – hybrid cost scenario calculator
+A read-only calculator for a configured heat pump and gas/LPG boiler sharing
+a heating zone. Explicit common currency, electricity tariff, COP, fuel
+tariff/unit, calorific conversion, consistent HHV/LHV efficiency and auxiliary
+electricity assumption. Outputs variable cost per useful kWh and break-even
+COP. No automatic tariff inference, FX, thermostat changes or outdoor switching
+temperature. Scenario inputs are transient and separate from bills and observed
+meter energy. Auxiliary electricity uses the declared common electricity tariff.

@@ -828,6 +828,62 @@ class IrpatEfficiencyPanel extends HTMLElement {
     return box;
   }
 
+  hybridCost(entry) {
+    const pairs=entry.hybrid_pairs||[];
+    if(!pairs.length)return this.node("div");
+    const box=this.node("section",undefined,"card");
+    box.append(this.node("h2",this.t("Costuri sistem hibrid","Hybrid system costs")));
+    box.append(this.node("small",this.t("Compară costul variabil pentru 1 kWh termic util, fără a comanda echipamentele. Valorile sunt ipoteze, nu facturi sau măsurători ale randamentului.","Compare variable cost for 1 useful thermal kWh, without controlling equipment. Values are assumptions, not bills or efficiency measurements."),"muted"));
+    const detail=this.node("details",undefined,"journal");detail.append(this.node("summary",this.t("Calculator cost PDC / centrală","Heat pump / boiler cost calculator")));
+    const form=this.node("form",undefined,"balance-form");detail.append(form);box.append(detail);
+    const sources=new Map(entry.topology.sources.map(s=>[s.id,s]));
+    const field=(caption,type,options)=>{const label=this.node("label",caption),v=this.node(type==="select"?"select":"input");v.setAttribute("aria-label",caption);if(type==="select"){for(const [k,n] of options)v.append(new Option(n,k));}else{v.type="number";v.step="any";v.min="0";}v.required=true;label.append(v);form.append(label);return v;};
+    const pair=field(this.t("Echipamente comparate","Compared equipment"),"select",pairs.map((p,i)=>[String(i),sources.get(p.heat_pump_id).name+" / "+sources.get(p.fuel_source_id).name]));
+    const currency=field(this.t("Monedă comună","Common currency"),"select",[["",this.t("Alege","Choose")],["RON","Lei (RON)"],["EUR","Euro (EUR)"]]);
+    const electric=field(this.t("Preț electricitate / kWh","Electricity price / kWh"),"number");
+    const cop=field(this.t("COP estimat PDC","Assumed heat pump COP"),"number");cop.min=".1";cop.max="20";
+    const tariff=field(this.t("Preț combustibil / unitate","Fuel price / unit"),"number");
+    const unit=field(this.t("Unitate combustibil","Fuel unit"),"select",[["kWh","kWh"],["m3","m³"],["L","L"],["kg","kg"]]);
+    const conversion=field(this.t("Energie combustibil (kWh/unitate)","Fuel energy (kWh/unit)"),"number");
+    const basis=field(this.t("Baza energiei și randamentului","Energy and efficiency basis"),"select",[["",this.t("Alege aceeași bază","Choose the same basis")],["HHV",this.t("PCS (superioară)","HHV (gross)")],["LHV",this.t("PCI (inferioară)","LHV (net)")]]);
+    const eta=field(this.t("Randament centrală (%)","Boiler efficiency (%)"),"number");eta.min=".1";eta.max="120";
+    const aux=field(this.t("Electricitate auxiliară (kWh electric/kWh termic)","Auxiliary electricity (electric kWh/thermal kWh)"),"number");aux.max="10";
+    form.append(this.node("small",this.t("Folosește prețurile variabile în aceeași monedă și puterea calorifică de pe factură sau fișa combustibilului. Introdu 0 la consum auxiliar numai dacă îl excluzi explicit din scenariu. Nu convertim automat moneda.","Use variable prices in the same currency and fuel calorific value from the bill or fuel sheet. Enter 0 auxiliary consumption only if explicitly excluding it from the scenario. No automatic currency conversion."),"muted"));
+    const btn=this.node("button",this.t("Compară costurile","Compare costs"));btn.type="submit";form.append(btn);
+    const output=this.node("div");detail.append(output);
+    const updateUnit=()=>{conversion.disabled=unit.value==="kWh";if(conversion.disabled)conversion.value="1";else conversion.value="";};
+    const prefill=()=>{
+      const p=pairs[Number(pair.value)],hp=sources.get(p.heat_pump_id),boiler=sources.get(p.fuel_source_id),f=boiler.fuel||{};
+      currency.value=hp.currency===f.currency&&["RON","EUR"].includes(hp.currency)?hp.currency:"";
+      electric.value=currency.value?hp.tariff??"":"";
+      cop.value=hp.scenario_cop??"";tariff.value=currency.value?f.tariff??"":"";
+      unit.value=["kWh","m3","L","kg"].includes(f.billing_unit)?f.billing_unit:"kWh";updateUnit();
+      if(unit.value!=="kWh")conversion.value=f.billing_kwh_per_unit??"";
+      basis.value=["HHV","LHV"].includes(f.basis)?f.basis:"";
+      eta.value=f.efficiency_percent??"";aux.value=f.auxiliary_kwh_per_heat_kwh??"";
+      output.replaceChildren();
+    };
+    pair.addEventListener("change",prefill);unit.addEventListener("change",updateUnit);prefill();
+    let requestId=0;
+    form.addEventListener("input",()=>{requestId++;output.replaceChildren();});
+    form.addEventListener("submit",async e=>{
+      e.preventDefault();const p=pairs[Number(pair.value)],id=++requestId;
+      btn.disabled=true;output.replaceChildren(this.node("p",this.t("Calcul…","Calculating…")));
+      try{
+        const r=await this._hass.callWS({type:"irpat_efficiency/hybrid_cost",entry_id:entry.entry_id,revision:entry.revision,heat_pump_id:p.heat_pump_id,fuel_source_id:p.fuel_source_id,
+          fields:{electric_tariff:Number(electric.value),currency:currency.value,cop:Number(cop.value),fuel_tariff:Number(tariff.value),fuel_unit:unit.value,fuel_kwh_per_unit:Number(conversion.value),basis:basis.value,efficiency_percent:Number(eta.value),auxiliary_kwh_per_heat_kwh:Number(aux.value)}});
+        if(id!==requestId||!box.isConnected)return;
+        const grid=this.node("div",undefined,"grid"),fmt=v=>v==null?"—":v.toFixed(3)+" "+r.currency+"/kWh";
+        grid.append(this.card(sources.get(p.heat_pump_id).name,fmt(r.hp_per_kwh_heat)),this.card(sources.get(p.fuel_source_id).name,fmt(r.fuel_per_kwh_heat)),
+          this.card(this.t("COP de egalitate","Break-even COP"),r.break_even_cop==null?"—":r.break_even_cop.toFixed(2)));
+        const lower=r.lower_cost==="equal"?this.t("Costuri egale în scenariu","Equal scenario costs"):(r.lower_cost==="heat_pump"?sources.get(p.heat_pump_id).name:sources.get(p.fuel_source_id).name)+" · "+this.t("cost variabil mai mic în scenariu","lower scenario variable cost");
+        output.replaceChildren(grid,this.node("strong",lower),this.node("small",this.t("Nu este o temperatură de comutare. Nu include costuri fixe sau pierderi neintroduse.","Not a switching temperature. Fixed costs and undeclared losses are excluded."),"muted"));
+      }catch(error){if(id===requestId)output.replaceChildren(this.node("p",this.t("Verifică valorile, baza calorifică și configurația.","Check values, calorific basis and configuration."),"status-warm"));}
+      finally{btn.disabled=false;}
+    });
+    return box;
+  }
+
   fuelEconomics(entry) {
     const history=entry.fuel_history||{}, econ=entry.economics||{}, sources=entry.topology.sources||[];
     const box=this.node("section",undefined,"card");
@@ -1823,7 +1879,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         grid.append(this.card(this.t(ro,en),(t[key]||[]).length));
       main.append(this.balanceHeader(entry),this.balancePanel(entry));
       if(this.viewMode==="expert")main.append(grid,this.liveDiagnostics(entry),this.energyHistory(entry),this.fuelEconomics(entry),this.thermalDiagnostics(entry));
-      main.append(this.manualEnergy(entry));
+      main.append(this.hybridCost(entry),this.manualEnergy(entry));
       const rooms = new Map((t.rooms||[]).map(r=>[r.id,r]));
       for (const floor of t.floors||[]) {
         const section = this.node("section",undefined,"card");

@@ -19,6 +19,7 @@ from .temperature_reader import read_rooms
 from .telemetry_reader import read_telemetry
 from .live_diagnostics import live_diagnostics
 from .fuel_economics import economic_overview
+from .hybrid_cost import candidate_pairs, scenario as hybrid_scenario
 from .operation_mode import classify_mode
 from .report_inputs import prepare_capture
 from .profile_review import review_profile
@@ -143,6 +144,7 @@ def ws_overview(hass, connection, msg):
                          "fuel_history": energy.fuel.overview(topology, dt_util.utcnow().timestamp(), dt_util.get_time_zone(hass.config.time_zone)) if energy and dt_util.get_time_zone(hass.config.time_zone) else {},
                          "fuel_save_failed": energy.fuel_save_failed if energy else False,
                          "economics": economic_overview(topology),
+                         "hybrid_pairs": candidate_pairs(topology),
                          "live_diagnostics": live_diagnostics(topology, telemetry, rooms, dt_util.utcnow().timestamp()),
                          "history": history.overview(topology) if history else {},
                          "history_save_failed": history.save_failed if history else False,
@@ -603,6 +605,32 @@ def ws_room_chart(hass, connection, msg):
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/hybrid_cost",
+    vol.Required("entry_id"): str,
+    vol.Required("revision"): str,
+    vol.Required("heat_pump_id"): str,
+    vol.Required("fuel_source_id"): str,
+    vol.Required("fields"): dict,
+})
+@websocket_api.require_admin
+@callback
+def ws_hybrid_cost(hass, connection, msg):
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if (entry is None or entry.domain != DOMAIN
+            or entry.entry_id not in hass.data.get(DOMAIN, {}).get("active_entries", set())
+            or revision(entry) != msg["revision"]):
+        connection.send_error(msg["id"], "invalid_reference", "Refresh configuration")
+        return
+    try:
+        result = hybrid_scenario(entry.options.get("topology", empty_topology()),
+                                 msg["heat_pump_id"], msg["fuel_source_id"], msg["fields"])
+    except (ValueError, KeyError, TypeError):
+        connection.send_error(msg["id"], "invalid_scenario", "Check scenario values and units")
+        return
+    connection.send_result(msg["id"], result)
+
+
 async def async_register(hass):
     """Register the API and static asset once per HA runtime."""
     runtime = hass.data[DOMAIN]
@@ -627,6 +655,7 @@ async def async_register(hass):
         websocket_api.async_register_command(hass, ws_inertia_review)
         websocket_api.async_register_command(hass, ws_manual_energy)
         websocket_api.async_register_command(hass, ws_room_chart)
+        websocket_api.async_register_command(hass, ws_hybrid_cost)
         websocket_api.async_register_command(hass, ws_report_capture)
         websocket_api.async_register_command(hass, ws_report_compare)
         websocket_api.async_register_command(hass, ws_export_data)
