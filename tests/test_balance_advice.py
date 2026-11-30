@@ -63,3 +63,15 @@ def test_mixed_error_blocks_curve_even_when_common_error_persists():
     result=recommendations(t,data,172800,[],0)[z]
     assert result["curve_gate"]=="balance_required"
     assert "common_direction" not in result
+
+def test_shared_source_intervention_settles_other_zone():
+    from datetime import datetime, timezone
+    t,z,_ = setup()
+    t,z2 = add_item(t,"zones","Other",operating_mode="weather",circuit_control="manual")
+    t,m2 = add_item(t,"manifolds","Other manifold",floor_id=t["floors"][0]["id"],zone_id=z2)
+    t,_ = add_item(t,"sources","Shared",source_type="heat_pump",zone_ids=[z,z2])
+    event = {"manifold_id":m2,"phase":"adjustment",
+             "timestamp":datetime.fromtimestamp(90000,timezone.utc).isoformat()}
+    row = recommendations(t,{},172800,[event],0)[z]
+    assert row["status"] == "settling"
+    assert row["last_adjustment_at"] == 90000

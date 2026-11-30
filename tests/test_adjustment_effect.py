@@ -109,3 +109,16 @@ class AdjustmentEffectTests(unittest.TestCase):
         self.assertEqual(result["source_id"], "hp")
         self.data[mode_key("gas")][str(3*DAY)] = 1
         self.assertEqual(self.effect()["status"], "hybrid_source_not_comparable")
+
+    def test_pending_effect_blocks_other_rooms(self):
+        effect = self.effect(now=4*DAY)
+        row = {"rooms": {self.a: {"direction":"decrease"}, self.b: {"direction":"increase"}}}
+        apply_effect_guard(row,effect)
+        self.assertEqual({r["direction"] for r in row["rooms"].values()}, {"observe"})
+
+    def test_ambiguous_pending_blocks_entire_zone(self):
+        self.after["adjusted_circuit_ids"] = [self.ca,self.cb]
+        effect = self.effect(now=4*DAY)
+        row = {"rooms": {self.a: {"direction":"decrease"}, self.b: {"direction":"increase"}}}
+        apply_effect_guard(row,effect)
+        self.assertEqual({r["direction"] for r in row["rooms"].values()}, {"observe"})

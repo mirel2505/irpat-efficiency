@@ -9,7 +9,7 @@ from statistics import mean
 from .calculations import balancing_capability
 from .adjustment_effect import latest_effect, apply_effect_guard
 from .adjustment_memory import effect_token, enrich_effect, learning_summary
-from .curve_gate import gate
+from .curve_gate import gate, coupled_zones
 from .thermal_balance import analyze_zone
 from .topology import temperature_conflicts
 from .weather_history import valid
@@ -36,7 +36,9 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                              "coverage": 0, "hours": 48, "outdoor_means_c": [],
                              "advisory_only": True, "review_required": True,
                              "window_start": start, "window_end": end}
-        observations = [x for x in journal if mids.get(x["manifold_id"]) == zid]
+        # A physical change on a shared source may alter all connected loops.
+        group = coupled_zones(topology, zid)
+        observations = [x for x in journal if mids.get(x["manifold_id"]) in group]
         changes = [datetime.fromisoformat(x["timestamp"]).timestamp() for x in observations
                    if x["phase"] in ("before", "after", "adjustment")]
         # First recorded setting per distributor starts a baseline; subsequent
@@ -130,6 +132,8 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                 if summary:
                     room["learning"] = summary
         gate_status, sign, _, _ = gate(topology, series, journal, zid, now, since)
+        if effect["status"] == "awaiting_effect" or any(r.get("effect_guard") for r in row["rooms"].values()):
+            gate_status = "adjustment_review_required"
         row["curve_gate"] = gate_status
         if gate_status == "eligible":
             row["common_direction"] = "review_supply"

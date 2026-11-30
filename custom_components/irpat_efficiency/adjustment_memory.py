@@ -31,6 +31,9 @@ def enrich_effect(effect, reviews, epoch):
     if not matching or effect.get("status") not in ("observed_effect", "insufficient_effect_history"):
         return effect
     saved = matching[-1]
+    if effect["status"] == "observed_effect" and effect_token(effect) != effect_token(saved["effect"]):
+        # A corrected/recomputed observation is not the same evidence.
+        return {**effect, "status": "review_evidence_changed"}
     return {**deepcopy(saved["effect"]), "saved_review": {
         "decision": saved["decision"], "reviewed_at": saved["reviewed_at"]}}
 

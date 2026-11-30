@@ -63,32 +63,36 @@ def latest_effect(topology, series, now, journal, since, zone_id, rooms):
     if not events:
         return result("no_adjustment")
     after, at = events[-1]
+    pending_until = (int(at)//SLOT+1)*SLOT + SETTLE + DAY
+    context = {"snapshot_id": after.get("id"), "pending_until": pending_until,
+               "group_pending": now < pending_until}
     if after.get("phase") not in ("after", "adjustment"):
-        return result("unfinished_adjustment")
+        return result("unfinished_adjustment", **context)
     if mids.get(after["manifold_id"]) != zone_id:
-        return result("other_zone_adjustment")
+        return result("other_zone_adjustment", **context)
     adjusted = after.get("adjusted_circuit_ids", [])
     if len(adjusted) != 1:
-        return result("multiple_or_unknown_circuits")
+        return result("multiple_or_unknown_circuits", **context)
     cid = adjusted[0]
     circuits = [c for c in topology["circuits"] if c["manifold_id"] == after["manifold_id"]]
     circuit = next((c for c in circuits if c["id"] == cid), None)
     if not circuit or circuit.get("room_id") not in rooms:
-        return result("configuration_changed")
+        return result("configuration_changed", **context)
     rid = circuit["room_id"]
+    context.update(room_id=rid, circuit_id=cid)
     refs = [(row, stamp) for row, stamp in relevant
             if row.get("id") == after.get("previous_id") and row.get("id")]
     if len(refs) != 1:
-        return result("missing_reference")
+        return result("missing_reference", **context)
     before, bt = refs[0]
     if (before["manifold_id"] != after["manifold_id"] or not 0 <= at - bt <= 1800
             or before.get("phase") not in ("before", "observation")):
-        return result("invalid_reference")
+        return result("invalid_reference", **context)
     pre_end = int(bt) // SLOT * SLOT
     pre_start = pre_end - DAY
     post_start = (int(at) // SLOT + 1) * SLOT + SETTLE
     post_end = post_start + DAY
-    info = {"room_id": rid, "circuit_id": cid, "snapshot_id": after["id"],
+    info = {**context, "snapshot_id": after["id"],
             "before_start": pre_start, "before_end": pre_end,
             "after_start": post_start, "after_end": post_end}
     if pre_start < since:
@@ -169,7 +173,15 @@ def latest_effect(topology, series, now, journal, since, zone_id, rooms):
 def apply_effect_guard(row, effect):
     """Never repeat or reverse an unconfirmed ineffective isolated change."""
     row["adjustment_effect"] = effect
-    room = row.get("rooms", {}).get(effect.get("room_id"))
+    rooms = row.get("rooms", {})
+    if effect.get("group_pending") or effect.get("status") == "awaiting_effect":
+        for room in rooms.values():
+            if room.get("direction") in ("increase", "decrease"):
+                room["original_direction"] = room["direction"]
+                room["direction"] = "observe"
+                room["effect_guard"] = True
+        return
+    room = rooms.get(effect.get("room_id"))
     if not room or room.get("direction") not in ("increase", "decrease"):
         return
     status = effect["status"]
