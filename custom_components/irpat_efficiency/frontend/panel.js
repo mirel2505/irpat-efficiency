@@ -602,9 +602,10 @@ class IrpatEfficiencyPanel extends HTMLElement {
     detail.append(this.node("summary",this.t("Adaugă o înregistrare","Add record")));
     const form=this.node("form",undefined,"balance-form");
     let editId=null;
-    const field=(caption,type)=>{const label=this.node("label",caption),v=this.node("input");v.type=type;label.append(v);form.append(label);return v;};
-    const select=(caption,options)=>{const label=this.node("label",caption),v=this.node("select");for(const [k,n] of Object.entries(options))v.append(new Option(n,k));label.append(v);form.append(label);return v;};
+    const field=(caption,type)=>{const label=this.node("label",caption),v=this.node("input");v.type=type;v.setAttribute("aria-label",caption);label.append(v);form.append(label);return v;};
+    const select=(caption,options)=>{const label=this.node("label",caption),v=this.node("select");v.setAttribute("aria-label",caption);for(const [k,n] of Object.entries(options))v.append(new Option(n,k));label.append(v);form.append(label);return v;};
     const day=field(this.t("Data înregistrării / facturii","Record / bill date"),"date");day.required=true;day.value=entry.manual_energy_today;day.max=entry.manual_energy_today;
+    const source=select(this.t("Sursă de căldură","Heat source"),{"":this.t("Instalație / neatribuit","Installation / unassigned"),...Object.fromEntries(entry.topology.sources.map(s=>[s.id,s.name]))});
     const fuel=select(this.t("Tip energie","Energy type"),fuels);
     const kind=select(this.t("Tip înregistrare","Record type"),kinds);
     const qty=field(this.t("Cantitate (opțional)","Quantity (optional)"),"number");qty.min="0";qty.max="1000000000";qty.step="any";
@@ -638,7 +639,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       event.preventDefault();
       if(qty.value===""&&cost.value===""){message.textContent=this.t("Introdu cantitatea sau costul.","Enter a quantity or cost.");return;}
       if(Boolean(first.value)!==Boolean(last.value)||first.value>last.value){message.textContent=this.t("Verifică perioada.","Check the period.");return;}
-      mutate(editId?"edit":"add",editId,{date:day.value,fuel:fuel.value,kind:kind.value,
+      mutate(editId?"edit":"add",editId,{date:day.value,source_id:source.value||null,fuel:fuel.value,kind:kind.value,
         quantity:qty.value===""?null:Number(qty.value),unit:qty.value===""?null:unit.value,
         cost:cost.value===""?null:Number(cost.value),currency:cost.value===""?null:currency.value,
         period_start:first.value||null,period_end:last.value||null,note:note.value});
@@ -646,10 +647,13 @@ class IrpatEfficiencyPanel extends HTMLElement {
     const filter=this.node("select");const dates=ledger.records.map(r=>r.date.slice(0,7));
     filter.append(new Option(this.t("Toate înregistrările","All records"),"all"),...([...new Set(dates)].sort().reverse().map(d=>new Option(d,d))));
     const filterLabel=this.node("label",this.t("Filtru după luna înregistrării","Filter by record month"));filterLabel.append(filter);box.append(filterLabel);
+    const sourceFilter=this.node("select");sourceFilter.setAttribute("aria-label",this.t("Filtru după sursă","Filter by source"));sourceFilter.append(new Option(this.t("Toate sursele","All sources"),"all"),new Option(this.t("Neatribuit","Unassigned"),""));
+    const sourceNames=new Map([...ledger.records.filter(r=>r.source_id).map(r=>[r.source_id,r.source_name]),...entry.topology.sources.map(s=>[s.id,s.name])]);
+    for(const [sid,name] of sourceNames)sourceFilter.append(new Option(name,sid));box.append(sourceFilter);
     const listing=this.node("div");box.append(listing);
     const show=()=>{
       listing.replaceChildren();
-      const rows=ledger.records.filter(r=>filter.value==="all"||r.date.startsWith(filter.value)).sort((a,b)=>b.date.localeCompare(a.date));
+      const rows=ledger.records.filter(r=>(filter.value==="all"||r.date.startsWith(filter.value))&&(sourceFilter.value==="all"||(r.source_id||"")===sourceFilter.value)).sort((a,b)=>b.date.localeCompare(a.date));
       const sums=new Map();
       for(const r of rows)for(const [field,u] of [["quantity","unit"],["cost","currency"]]){
         if(r[field]===null)continue;const key=JSON.stringify([r.fuel,r.kind,r[u],field]);sums.set(key,(sums.get(key)||0)+r[field]);
@@ -659,18 +663,18 @@ class IrpatEfficiencyPanel extends HTMLElement {
       listing.append(grid,this.node("small",this.t("Totaluri după data înregistrării, nu repartizare pe zile. Nu introduce aceeași factură de două ori. Achiziția nu înseamnă consum; monedele și unitățile nu se convertesc automat.","Totals by record date, not daily allocation. Do not enter the same bill twice. Purchase is not consumption; currencies and units are not automatically converted."),"muted"));
       for(const r of rows){
         const line=this.node("div",undefined,"journal-record");
-        line.append(this.node("strong",r.date+" · "+fuels[r.fuel]+" · "+kinds[r.kind]));
+        line.append(this.node("strong",r.date+" · "+(sourceNames.get(r.source_id)||this.t("Neatribuit","Unassigned"))+" · "+fuels[r.fuel]+" · "+kinds[r.kind]));
         const vals=[];if(r.quantity!==null)vals.push(r.quantity+" "+(r.unit==="m3"?"m³":r.unit));if(r.cost!==null)vals.push(r.cost+" "+r.currency);line.append(this.node("p",vals.join(" · ")));
         if(r.period_start)line.append(this.node("small",r.period_start+" – "+r.period_end,"muted"));
         if(r.note)line.append(this.node("p",r.note));
         const edit=this.node("button",this.t("Editează","Edit"));edit.type="button";
-        edit.addEventListener("click",()=>{editId=r.id;day.value=r.date;fuel.value=r.fuel;updateUnits();kind.value=r.kind;updateKind();qty.value=r.quantity??"";if(r.unit)unit.value=r.unit;cost.value=r.cost??"";if(r.currency)currency.value=r.currency;first.value=r.period_start||"";last.value=r.period_end||"";note.value=r.note;cancel.hidden=false;save.textContent=this.t("Salvează modificările","Save changes");detail.open=true;detail.scrollIntoView({block:"start"});});
+        edit.addEventListener("click",()=>{editId=r.id;day.value=r.date;if(r.source_id&&!Array.from(source.options).some(o=>o.value===r.source_id))source.append(new Option(r.source_name,r.source_id));source.value=r.source_id||"";fuel.value=r.fuel;updateUnits();kind.value=r.kind;updateKind();qty.value=r.quantity??"";if(r.unit)unit.value=r.unit;cost.value=r.cost??"";if(r.currency)currency.value=r.currency;first.value=r.period_start||"";last.value=r.period_end||"";note.value=r.note;cancel.hidden=false;save.textContent=this.t("Salvează modificările","Save changes");detail.open=true;detail.scrollIntoView({block:"start"});});
         const del=this.node("button",this.t("Șterge","Delete"));del.type="button";del.addEventListener("click",()=>{if(window.confirm(this.t("Ștergi această înregistrare?","Delete this record?")))mutate("delete",r.id);});
         line.append(edit,del);listing.append(line);
       }
       if(!rows.length)listing.append(this.node("p",this.t("Nicio înregistrare.","No records."),"muted"));
     };
-    filter.addEventListener("change",show);show();return box;
+    filter.addEventListener("change",show);sourceFilter.addEventListener("change",show);show();return box;
   }
 
   dailyEnergyRows(rows) {

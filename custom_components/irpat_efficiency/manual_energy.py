@@ -39,7 +39,7 @@ def _amount(value):
 
 def record(fields, today, identifier=None):
     if set(fields) - {"date", "fuel", "kind", "quantity", "unit", "cost", "currency",
-                      "period_start", "period_end", "note"}:
+                      "period_start", "period_end", "note", "source_id", "source_name"}:
         raise ValueError("invalid_fields")
     day = _date(fields.get("date"))
     if day > today:
@@ -63,7 +63,13 @@ def record(fields, today, identifier=None):
     note = fields.get("note", "")
     if not isinstance(note, str) or len(note) > 500:
         raise ValueError("invalid_note")
+    sid, name = fields.get("source_id"), fields.get("source_name")
+    if sid is not None and (not isinstance(sid, str) or not sid or not isinstance(name, str) or not name.strip()):
+        raise ValueError("invalid_source")
+    if sid is None and name is not None:
+        raise ValueError("invalid_source")
     return {"id": identifier or uuid4().hex, "date": day.isoformat(), "fuel": fuel,
+            **({"source_id": sid, "source_name": name} if sid is not None else {}),
             "kind": kind, "quantity": qty, "unit": unit, "cost": cost, "currency": currency,
             "period_start": first, "period_end": last, "note": note.strip()}
 
@@ -83,11 +89,14 @@ def totals(rows):
 def mutate(rows, *, action, expected_revision, today, fields=None, identifier=None):
     if expected_revision != revision(rows):
         raise ValueError("ledger_changed")
+    def identity(r):
+        # Labels can change; the source ID is the stable identity.
+        return {k:v for k,v in r.items() if k not in ("id", "source_name") and v is not None}
     if action == "add":
         if len(rows) >= MAX_RECORDS or identifier is not None:
             raise ValueError("ledger_limit_or_invalid_reference")
         new = record(fields or {}, today)
-        if any({k:v for k,v in r.items() if k != "id"} == {k:v for k,v in new.items() if k != "id"} for r in rows):
+        if any(identity(r) == identity(new) for r in rows):
             raise ValueError("duplicate_record")
         return [*rows, new]
     if action not in ("edit", "delete") or not any(r["id"] == identifier for r in rows):
@@ -95,6 +104,6 @@ def mutate(rows, *, action, expected_revision, today, fields=None, identifier=No
     if action == "delete":
         return [r for r in rows if r["id"] != identifier]
     new = record(fields or {}, today, identifier)
-    if any(r["id"] != identifier and {k:v for k,v in r.items() if k != "id"} == {k:v for k,v in new.items() if k != "id"} for r in rows):
+    if any(r["id"] != identifier and identity(r) == identity(new) for r in rows):
         raise ValueError("duplicate_record")
     return [new if r["id"] == identifier else r for r in rows]

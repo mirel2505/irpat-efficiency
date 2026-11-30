@@ -67,7 +67,7 @@ MOCK = """({entry, language}) => {
           return entry.journal.at(-1);
         case 'irpat_efficiency/manual_energy':
           if(request.revision!==entry.manual_energy.revision)throw new Error('stale ledger');
-          if(request.action==='add')entry.manual_energy.records.push({id:'manual-1',...request.fields});
+          if(request.action==='add')entry.manual_energy.records.push({id:'manual-1',...request.fields,source_name:'Heat pump'});
           if(request.action==='edit')entry.manual_energy.records=entry.manual_energy.records.map(r=>r.id===request.record_id?{id:r.id,...request.fields}:r);
           if(request.action==='delete')entry.manual_energy.records=entry.manual_energy.records.filter(r=>r.id!==request.record_id);
           entry.manual_energy.revision+='-saved';
@@ -125,6 +125,7 @@ def run_case(browser, language, width, dark):
     expect(panel.get_by_role("button", name=word("Simplu","Simple"), exact=True)).to_have_attribute("aria-pressed","true")
     manual = panel.locator("section.card").filter(has=page.get_by_role("heading",name=word("Consum și cheltuieli manuale","Manual consumption and expenses"),exact=True))
     manual.get_by_text(word("Adaugă o înregistrare","Add record"),exact=True).click()
+    manual.get_by_label(word("Sursă de căldură","Heat source"),exact=True).select_option("s")
     manual.get_by_label(word("Tip energie","Energy type"),exact=True).select_option("lpg")
     manual.get_by_label(word("Tip înregistrare","Record type"),exact=True).select_option("purchase")
     manual.get_by_label(word("Cantitate (opțional)","Quantity (optional)"),exact=True).fill("250")

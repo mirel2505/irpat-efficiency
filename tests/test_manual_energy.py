@@ -72,3 +72,17 @@ class ManualStoreTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(OSError):
             await self.mutate()
         self.assertEqual(self.store.manual_energy()["records"],[])
+
+
+class SourceTests(unittest.TestCase):
+    def test_hybrid_sources_are_distinct(self):
+        from custom_components.irpat_efficiency.manual_energy import mutate
+        rows=[]
+        for sid in ("hp","boiler"):
+            fields=dict(BASE,source_id=sid,source_name=sid)
+            rows=mutate(rows,action="add",expected_revision=revision(rows),today=TODAY,fields=fields)
+        self.assertEqual(len(rows),2)
+        with self.assertRaisesRegex(ValueError,"duplicate_record"):
+            mutate(rows,action="add",expected_revision=revision(rows),today=TODAY,
+                   fields=dict(BASE,source_id="hp",source_name="Renamed"))
+        self.assertEqual(totals(rows)[0]["value"],696)

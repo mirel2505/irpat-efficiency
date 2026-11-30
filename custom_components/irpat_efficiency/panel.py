@@ -547,9 +547,23 @@ async def ws_manual_energy(hass, connection, msg):
         connection.send_error(msg["id"], "invalid_reference", "No active installation")
         return
     try:
+        fields = dict(msg.get("fields", {}))
+        # Never trust a client-provided source label. Keep the historical identity
+        # on edits even when its equipment has since been removed.
+        fields.pop("source_name", None)
+        sid = fields.get("source_id")
+        if sid is not None and msg["action"] != "delete":
+            entry = hass.config_entries.async_get_entry(eid)
+            sources = entry.options.get("topology", empty_topology())["sources"]
+            source = next((s for s in sources if s["id"] == sid), None)
+            old = next((r for r in store.manual_energy()["records"]
+                        if r["id"] == msg.get("record_id") and r.get("source_id") == sid), None)
+            if source is None and (msg["action"] != "edit" or old is None):
+                raise ValueError("invalid_source")
+            fields["source_name"] = source["name"] if source else old["source_name"]
         result = await store.async_manual_energy(
             action=msg["action"], expected_revision=msg["revision"], today=dt_util.now().date(),
-            fields=msg.get("fields"), identifier=msg.get("record_id"))
+            fields=fields, identifier=msg.get("record_id"))
     except (ValueError, KeyError, TypeError) as exc:
         connection.send_error(msg["id"], "invalid_manual_energy", str(exc))
         return
