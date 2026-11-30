@@ -43,3 +43,11 @@ report's local date, with an explicit cross-midnight count; no interpolation,
 calendar coverage or COP. The previously experimental strict raw segment remains
 separate. Electricity and calibrated fuel keep existing strict sampling. Polling
 cannot detect transient resets or outages between polls; no historical backfill.
+
+## Increment 5 – room temperature charts
+Lazy, administrator-only room chart endpoint with revision check. Select 24/48/72
+hours or seven days. Five-minute completed slots, current configuration epoch
+only; no gap filling. Current target is a reference line, not reconstructed past
+targets. Separate indoor/outdoor scales avoid flattening indoor fluctuations.
+Coverage and min/max displayed; timestamps use browser timezone. No new storage,
+no change to retention or sampling, no HA Recorder backfill.

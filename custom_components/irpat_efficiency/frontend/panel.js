@@ -677,6 +677,64 @@ class IrpatEfficiencyPanel extends HTMLElement {
     filter.addEventListener("change",show);sourceFilter.addEventListener("change",show);show();return box;
   }
 
+  roomChart(entry,room) {
+    const box=this.node("details",undefined,"journal temperature-chart");
+    box.append(this.node("summary",this.t("Grafic temperaturi","Temperature chart")));
+    const controls=this.node("div",undefined,"chart-controls");
+    const period=this.node("select");period.setAttribute("aria-label",this.t("Perioadă grafic","Chart period"));
+    for(const h of [24,48,72,168])period.append(new Option(h===168?this.t("7 zile","7 days"):h+" h",h));
+    const refresh=this.node("button",this.t("Reîncarcă graficul","Refresh chart"));refresh.type="button";
+    controls.append(period,refresh);box.append(controls);
+    const output=this.node("div");box.append(output);
+    const mode=this.displayMode;
+    let sequence=0;
+    const load=async()=>{
+      const id=++sequence;output.replaceChildren(this.node("p",this.t("Se încarcă istoricul…","Loading history…"),"muted"));
+      try{
+        const data=await this._hass.callWS({type:"irpat_efficiency/room_chart",entry_id:entry.entry_id,room_id:room.id,revision:entry.revision,hours:Number(period.value),mode});
+        if(id===sequence&&box.isConnected){output.replaceChildren(this.drawTemperatureChart(data));}
+      }catch(e){if(id===sequence&&box.isConnected)output.replaceChildren(this.node("p",this.t("Istoric indisponibil. Reîncarcă pagina.","History unavailable. Refresh the page."),"muted"));}
+    };
+    box.addEventListener("toggle",()=>{if(box.open)load();else sequence++;});
+    period.addEventListener("change",load);refresh.addEventListener("click",load);
+    return box;
+  }
+
+  drawTemperatureChart(data) {
+    const result=this.node("div");
+    const points=Array.isArray(data.points)?data.points:[];
+    const svgNode=(tag,attrs,text)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==undefined)e.textContent=text;return e;};
+    const fmt=v=>Number.isFinite(v)?v.toFixed(1)+" °C":"—";
+    const pct=v=>Number.isFinite(v)?Math.round(v*100)+"%":"—";
+    if(!points.length||!Number.isFinite(data.start)||!Number.isFinite(data.end)||data.end<=data.start)return this.node("p",this.t("Fără date.","No data."));
+    const x=t=>42+280*(t-data.start)/(data.end-data.start);
+    const draw=(idx,title,color,target)=>{
+      const section=this.node("div",undefined,"temperature-plot");
+      section.append(this.node("strong",title));
+      const values=points.map(p=>p[idx]).filter(Number.isFinite);
+      if(!values.length){section.append(this.node("p",this.t("Nu există citiri pentru interval.","No readings for this period."),"muted"));return section;}
+      const domain=Number.isFinite(target)?[...values,target]:values;
+      let low=Math.floor(Math.min(...domain)),high=Math.ceil(Math.max(...domain));
+      if(high-low<2){low-=1;high+=1;}
+      const y=v=>10+100*(high-v)/(high-low);
+      const svg=svgNode("svg",{viewBox:"0 0 334 143",role:"img","aria-label":title});
+      for(let i=0;i<3;i++){const v=low+(high-low)*i/2;svg.append(svgNode("line",{x1:42,y1:y(v),x2:322,y2:y(v),stroke:"var(--divider-color)"}),svgNode("text",{x:36,y:y(v)+3,"text-anchor":"end",fill:"currentColor","font-size":10},v.toFixed(1)+"°"));}
+      if(Number.isFinite(target))svg.append(svgNode("line",{x1:42,y1:y(target),x2:322,y2:y(target),stroke:"#d97706","stroke-width":1.5,"stroke-dasharray":"5 4"}));
+      let run=[],previous=null;
+      const flush=()=>{if(run.length===1){const p=run[0];svg.append(svgNode("circle",{cx:x(p[0]),cy:y(p[idx]),r:2,fill:color}));}else if(run.length>1){svg.append(svgNode("polyline",{points:run.map(p=>x(p[0]).toFixed(2)+","+y(p[idx]).toFixed(2)).join(" "),fill:"none",stroke:color,"stroke-width":1.7,"stroke-linejoin":"round"}));}run=[];};
+      for(const p of points){if(!Number.isFinite(p[idx])||(previous!==null&&p[0]-previous!==data.step_seconds))flush();if(Number.isFinite(p[idx]))run.push(p);previous=p[0];}flush();
+      const label=t=>new Date(t*1000).toLocaleString(undefined,{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+      svg.append(svgNode("text",{x:42,y:128,fill:"currentColor","font-size":9},label(data.start)),svgNode("text",{x:322,y:128,fill:"currentColor","font-size":9,"text-anchor":"end"},label(data.end)));
+      section.append(svg,this.node("small",this.t("Min / Max: ","Min / Max: ")+fmt(Math.min(...values))+" / "+fmt(Math.max(...values)),"muted"));return section;
+    };
+    result.append(draw(1,this.t("Interior","Indoor"),"var(--ir-accent)",data.target_c));
+    result.append(this.node("small",this.t("Ținta actuală (linie punctată): ","Current target (dashed line): ")+fmt(data.target_c)+" · "+this.t("Acoperire: ","Coverage: ")+pct(data.room_coverage),"muted"));
+    result.append(draw(2,this.t("Exterior","Outdoor"),"#22a094",null));
+    result.append(this.node("small",this.t("Acoperire exterior: ","Outdoor coverage: ")+pct(data.outdoor_coverage),"muted"),
+      this.node("p",this.t("Citiri la 5 minute, doar configurația actuală. Golurile rămân vizibile. Exteriorul are scară separată; orele sunt afișate în fusul browserului.","Five-minute readings, current configuration only. Gaps remain visible. Outdoor uses a separate scale; times use the browser timezone."),"muted"));
+    return result;
+  }
+
   dailyEnergyRows(rows) {
     return (Array.isArray(rows)?rows:[]).filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.date))
       .map(r=>({date:r.date,value:r.status!=="shared_meter"&&Number.isFinite(r.electric_kwh)&&r.electric_kwh>=0?r.electric_kwh:null,
@@ -1598,6 +1656,10 @@ class IrpatEfficiencyPanel extends HTMLElement {
       .grid{gap:6px;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));margin:6px 0}
       .card{padding:10px;margin-bottom:8px;border-radius:12px;box-shadow:none;backdrop-filter:none;min-width:0}
       .grid>.card{margin:0}
+      .temperature-chart{min-width:0;max-width:100%;overflow:hidden}
+      .temperature-plot{margin-top:8px;min-width:0}
+      .temperature-plot svg{display:block;width:100%;max-height:210px;color:var(--secondary-text-color)}
+      .chart-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
       .metric>small{display:block;margin-top:3px}
       .energy-chart{margin:8px 0 14px;padding:8px;border:1px solid var(--divider-color);border-radius:10px}
       .energy-chart-rows{display:grid;gap:6px;margin-top:10px}
@@ -1774,6 +1836,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
           const tf=this.setupForm(detail,this.t("Aplică ținta","Apply target"),()=>this.quickTargets(entry,[room.id],Number(targetInput.value)));
           tf.form.classList.add("balance-form");
           const targetInput=this.setupField(tf.form,this.t("Temperatură dorită (°C)","Desired temperature (°C)"),"number",target??22);targetInput.min=5;targetInput.max=40;targetInput.step=.1;targetInput.required=true;tf.finish();
+          detail.append(this.roomChart(entry,room));
           const hist=entry.history?.[room.id];
           const stats=hist?.windows?.[this.historyHours];
           if(hist){

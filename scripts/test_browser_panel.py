@@ -52,6 +52,7 @@ MOCK = """({entry, language}) => {
       window.requests.push(request);
       switch(request.type) {
         case 'irpat_efficiency/overview': return [entry];
+        case 'irpat_efficiency/room_chart': return {start:0,end:1200,step_seconds:300,points:[[0,20,2],[300,21,1],[600,null,null],[900,22,0]],target_c:22,room_coverage:.75,outdoor_coverage:.75};
         case 'irpat_efficiency/configuration':
           entry.topology.bindings ||= [];
           return {revision:'one',topology:entry.topology,native_floors:{},native_areas:{},
@@ -115,6 +116,13 @@ def run_case(browser, language, width, dark):
     assert panel.locator(".room-tile .room-detail").evaluate("(e) => !e.open")
     panel.locator(".room-tile .room-detail > summary").click()
     expect(panel.get_by_role("button", name=word("Aplică ținta","Apply target"), exact=True)).to_be_visible()
+    chart=panel.locator(".temperature-chart")
+    chart.locator("summary").click()
+    expect(chart.locator("svg")).to_have_count(2)
+    assert chart.locator("polyline").count()==2
+    assert chart.locator("circle").count()==2
+    chart.get_by_label(word("Perioadă grafic","Chart period")).select_option("168")
+    page.wait_for_function("window.requests.some(r=>r.type==='irpat_efficiency/room_chart'&&r.hours===168)")
     panel.locator(".room-tile .room-detail > summary").click()
     expect(panel.get_by_role("heading", name=word("Echilibrul casei","Home comfort"), exact=True)).to_be_visible()
     expect(panel.get_by_role("heading", name=word("Următorul pas","Next step"), exact=True)).to_be_visible()
@@ -205,7 +213,7 @@ def run_case(browser, language, width, dark):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "Page has horizontal overflow"
     assert not errors, errors
     assert set(page.evaluate("window.requests.map(r=>r.type)")) <= {
-        "irpat_efficiency/overview", "irpat_efficiency/journal_append", "irpat_efficiency/manual_energy",
+        "irpat_efficiency/overview", "irpat_efficiency/journal_append", "irpat_efficiency/manual_energy", "irpat_efficiency/room_chart",
         "irpat_efficiency/profile_review", "irpat_efficiency/export_data",
         "irpat_efficiency/configuration", "irpat_efficiency/configuration_action"}
     context.close()

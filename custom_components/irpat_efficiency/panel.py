@@ -574,6 +574,35 @@ async def ws_manual_energy(hass, connection, msg):
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/room_chart",
+    vol.Required("entry_id"): str,
+    vol.Required("room_id"): str,
+    vol.Required("revision"): str,
+    vol.Required("hours"): vol.In((24, 48, 72, 168)),
+    vol.Required("mode"): vol.In(("heating", "cooling")),
+})
+@websocket_api.require_admin
+@callback
+def ws_room_chart(hass, connection, msg):
+    runtime = hass.data.get(DOMAIN, {})
+    eid = msg["entry_id"]
+    entry = hass.config_entries.async_get_entry(eid)
+    history = runtime.get("histories", {}).get(eid)
+    if (entry is None or entry.domain != DOMAIN or history is None
+            or eid not in runtime.get("active_entries", set())
+            or revision(entry) != msg["revision"]):
+        connection.send_error(msg["id"], "invalid_reference", "Refresh configuration")
+        return
+    try:
+        result = history.chart(entry.options.get("topology", empty_topology()),
+                               msg["room_id"], msg["hours"], msg["mode"])
+    except (ValueError, KeyError, TypeError):
+        connection.send_error(msg["id"], "invalid_chart", "Invalid room chart")
+        return
+    connection.send_result(msg["id"], result)
+
+
 async def async_register(hass):
     """Register the API and static asset once per HA runtime."""
     runtime = hass.data[DOMAIN]
@@ -597,6 +626,7 @@ async def async_register(hass):
         websocket_api.async_register_command(hass, ws_curve_review)
         websocket_api.async_register_command(hass, ws_inertia_review)
         websocket_api.async_register_command(hass, ws_manual_energy)
+        websocket_api.async_register_command(hass, ws_room_chart)
         websocket_api.async_register_command(hass, ws_report_capture)
         websocket_api.async_register_command(hass, ws_report_compare)
         websocket_api.async_register_command(hass, ws_export_data)

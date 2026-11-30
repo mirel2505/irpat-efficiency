@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .storage_identity import storage_key
 from .history import compare_room
+from .temperature_chart import room_chart
 from .history_persistence import current_series, save_sample
 from .temperature_reader import MAX_REPORT_AGE_SECONDS, read_rooms, read_binding
 from .topology import empty_topology
@@ -136,6 +137,11 @@ class RoomHistory:
                                 self.configuration_since, self.fingerprint(topology))
         return {room["id"]: compare_room(series.get(room["id"], {}), now, tz)
                 for room in topology["rooms"]}
+
+    def chart(self, topology, room_id, hours, mode):
+        return room_chart(topology, self.data, room_id, hours, mode,
+                          dt_util.utcnow().timestamp(), self.configuration_since,
+                          self.configuration_hash == self.fingerprint(topology))
 
     async def async_stop(self):
         self._closed = True
