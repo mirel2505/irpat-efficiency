@@ -4,6 +4,7 @@ import io
 import json
 from copy import deepcopy
 from datetime import datetime, timezone
+from .hybrid_evidence import PREFIX
 
 EXPORT_VERSION = 1
 MAX_BYTES = 4 * 1024 * 1024
@@ -25,7 +26,8 @@ def capture(entry_id, name, topology, runtime, now):
         'exported_at_utc': datetime.fromtimestamp(now, timezone.utc).isoformat(),
         'entry_id': entry_id, 'name': name, 'topology': topology,
         'restore_supported': False,
-        'temperature_history': {'rooms': history.data,
+        'source_isolation_history': {k: v for k, v in history.data.items() if k.startswith(PREFIX)},
+        'temperature_history': {'rooms': {k: v for k, v in history.data.items() if not k.startswith(PREFIX)},
                                 'configuration_hash': history.configuration_hash,
                                 'configuration_since': history.configuration_since,
                                 'matches_current_configuration': history.configuration_hash == history.fingerprint(topology)},

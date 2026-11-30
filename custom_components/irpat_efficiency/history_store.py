@@ -19,6 +19,8 @@ from .temperature import summarize_room
 from .zone_analysis import zone_diagnostics
 from .thermal_review import zone_weather
 from .balance_advice import recommendations
+from .hybrid_evidence import isolation_samples, mode_key, read_modes
+from .telemetry_reader import read_telemetry
 
 OUTDOOR_KEY = "__outdoor__"
 
@@ -107,6 +109,12 @@ class RoomHistory:
                         and 0 <= reading["age_seconds"] <= MAX_REPORT_AGE_SECONDS
                         and reading["temperature_c"] is not None):
                     values[OUTDOOR_KEY] = reading["temperature_c"]
+            if len(topology.get("sources", [])) > 1:
+                stamp = dt_util.utcnow().timestamp()
+                # Invalid snapshots overwrite any earlier evidence in the same slot.
+                values.update({mode_key(s["id"]): -1 for s in topology["sources"]})
+                values.update(isolation_samples(topology, read_modes(self.hass, topology, stamp),
+                                                read_telemetry(self.hass, topology), stamp))
             try:
                 saved = await save_sample(self.store, self.data, self.configuration_hash,
                                           self.configuration_since, fingerprint,

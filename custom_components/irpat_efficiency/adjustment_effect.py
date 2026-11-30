@@ -8,6 +8,7 @@ from statistics import mean
 
 from .curve_gate import coupled_zones
 from .journal import compare_snapshots
+from .hybrid_evidence import window_source
 from .weather_history import DAY, SLOT, valid
 
 SETTLE = 2 * DAY
@@ -131,6 +132,11 @@ def latest_effect(topology, series, now, journal, since, zone_id, rooms):
     post = _window(series, targets, post_start)
     if not pre or not post:
         return result("insufficient_effect_history", **info)
+    if len(topology.get("sources", [])) > 1:
+        source_id = window_source(topology, series, pre_start, post_end)
+        if source_id is None:
+            return result("hybrid_source_not_comparable", **info)
+        info["source_id"] = source_id
     info.update(outdoor_before_c=pre["outdoor_c"], outdoor_after_c=post["outdoor_c"],
                 coverage=min(pre["coverage"], post["coverage"]))
     if (abs(pre["outdoor_c"] - post["outdoor_c"]) > MAX_MEAN_WEATHER_DELTA
