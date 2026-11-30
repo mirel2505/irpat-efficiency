@@ -10,6 +10,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     this.busy = false;
     this.displayMode = 'heating';
     this.viewMode = 'simple';
+    this.dashboardPage = 'home';
     this.historyHours = '24';
     this.timer = null;
     this.journalDrafts = new Map();
@@ -1088,7 +1089,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
 
   // Local vector icons, no network or emoji font dependency.
   icon(name) {
-    const paths={home:"M3 10 12 3l9 7v10h-6v-7H9v7H3z",rooms:"M3 19V7m0 8h18m0 4V9h-9v6M3 11h5a3 3 0 0 1 3 3v1",sensor:"M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0ZM12 8v8",loops:"M3 5h18M3 19h18M6 5v14M12 5v14M18 5v14",heat:"M12 3c1 5 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 4 3 4 3 4 2-3 0-7 0-10Z",check:"m5 12 4 4L19 6",weather:"M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10",target:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8",settings:"M4 7h16M4 17h16M8 4v6m8 4v6",up:"M12 20V4m-6 6 6-6 6 6",down:"M12 4v16m-6-6 6 6 6-6",clock:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 4v5l3 2"};
+    const paths={home:"M3 10 12 3l9 7v10h-6v-7H9v7H3z",rooms:"M3 19V7m0 8h18m0 4V9h-9v6M3 11h5a3 3 0 0 1 3 3v1",sensor:"M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0ZM12 8v8",loops:"M3 5h18M3 19h18M6 5v14M12 5v14M18 5v14",heat:"M12 3c1 5 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 4 3 4 3 4 2-3 0-7 0-10Z",check:"m5 12 4 4L19 6",weather:"M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10",target:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8",settings:"M4 7h16M4 17h16M8 4v6m8 4v6",up:"M12 20V4m-6 6 6-6 6 6",down:"M12 4v16m-6-6 6 6 6-6",clock:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 4v5l3 2",energy:"m13 2-9 12h7l-1 8 10-12h-7z",analysis:"M3 3v18h18M6 16l5-6 4 3 5-7"};
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","24");svg.setAttribute("height","24");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.7");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");svg.classList.add("line-icon");
     const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",paths[name]||paths.settings);svg.append(p);return svg;
@@ -1703,6 +1704,27 @@ class IrpatEfficiencyPanel extends HTMLElement {
     const advanced=this.node("a",this.t("Setări avansate / Expert în Home Assistant","Advanced / Expert settings in Home Assistant"),"action");advanced.href="/config/integrations";box.append(advanced);
   }
 
+  dashboardNavigation() {
+    const nav=this.node("nav",undefined,"dashboard-nav");
+    nav.setAttribute("aria-label",this.t("Secțiuni THERMELYVO","THERMELYVO sections"));
+    for(const [key,icon,ro,en] of [["home","home","Acasă","Home"],["flows","loops","Circuite","Circuits"],["energy","energy","Energie","Energy"],["analysis","analysis","Analiză","Analysis"]]){
+      const button=this.node("button");button.type="button";button.dataset.page=key;
+      button.append(this.icon(icon),this.node("span",this.t(ro,en)));
+      if(this.dashboardPage===key)button.setAttribute("aria-current","page");
+      button.disabled=this.busy||this.setupBusy||this.journalSaving;
+      button.addEventListener("click",()=>{
+        if(this.busy||this.setupBusy||this.journalSaving||this.dashboardPage===key)return;
+        if(this.shadowRoot.querySelector("form[data-unsaved=true]")&&
+          !window.confirm(this.t("Ai date nesalvate în formular. Schimbi secțiunea?","You have unsaved form changes. Change section?")))return;
+        this.dashboardPage=key;this.render();
+        this.shadowRoot.querySelector('button[data-page="'+key+'"]')?.focus({preventScroll:true});
+        this.scrollIntoView({block:"start",behavior:"auto"});
+      });
+      nav.append(button);
+    }
+    return nav;
+  }
+
   render() {
     this.clearExportUrls();
     const root = this.shadowRoot;
@@ -1809,6 +1831,12 @@ class IrpatEfficiencyPanel extends HTMLElement {
       .dashboard-toggles .mode button[aria-pressed=true]{background:color-mix(in srgb,var(--ir-violet) 24%,var(--card-background-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ir-violet) 55%,transparent)}
       .thermal-mode button[aria-pressed=true]:first-child{background:color-mix(in srgb,var(--ir-warm) 22%,var(--card-background-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ir-warm) 50%,transparent)}
       .thermal-mode button[aria-pressed=true]:last-child{background:color-mix(in srgb,var(--ir-cold) 22%,var(--card-background-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ir-cold) 50%,transparent)}
+      .dashboard-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0 9px;padding:3px;border:1px solid var(--ir-edge);border-radius:11px;background:var(--card-background-color)}
+      .dashboard-nav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;min-height:48px;min-width:0;padding:4px 2px;font-size:.78rem;line-height:1.15;background:transparent;color:var(--secondary-text-color);overflow-wrap:anywhere}
+      .dashboard-nav .line-icon{width:19px;height:19px;color:inherit}
+      .dashboard-nav button[aria-current=page]{color:var(--primary-text-color);background:color-mix(in srgb,var(--ir-violet) 21%,var(--card-background-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ir-violet) 55%,transparent)}
+      .dashboard-nav button[aria-current=page] .line-icon{color:var(--ir-accent)}
+      .page-intro{font-size:.8rem;margin:3px 2px 8px;color:var(--secondary-text-color)}
       .installation-title{font-size:.83rem;margin:4px 2px;color:var(--secondary-text-color);font-weight:600}
       .card{padding:8px;margin-bottom:7px;border-radius:12px;background:var(--ir-surface)}
       .hero-heading{gap:6px}.hero-heading .line-icon{width:19px;height:19px}.hero-heading h2{margin:3px 0;font-size:1rem}
@@ -1874,6 +1902,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       view.append(button);
     }
     const toggles=this.node("div",undefined,"dashboard-toggles");toggles.append(modes,view);controls.append(toggles);
+    if(this.entries.length)main.append(this.dashboardNavigation());
     if (this.busy) main.append(this.node("p",this.t("Se încarcă…","Loading…")));
     if (this.error) main.append(this.node("p",this.t("Nu s-a putut încărca configurația. Încearcă din nou.","Could not load configuration. Try again.")));
     if (!this.busy && !this.error && !this.entries.length) main.append(this.node("p",this.t("Nu există o configurație activă.","No active configuration.")));
@@ -1887,18 +1916,33 @@ class IrpatEfficiencyPanel extends HTMLElement {
       period.value=this.historyHours;
       period.disabled=this.busy||this.journalSaving;
       period.addEventListener("change",()=>{if(this.busy||this.journalSaving){period.value=this.historyHours;return;}this.historyHours=period.value;this.render();});
-      const periodLabel=this.node("label",this.t("Interval statistic: ","Statistics interval: "));periodLabel.append(period);if(this.viewMode==="expert")main.append(periodLabel);
+      const periodLabel=this.node("label",this.t("Interval statistic: ","Statistics interval: "));periodLabel.append(period);if(this.dashboardPage==="home"&&this.viewMode==="expert")main.append(periodLabel);
       const grid = this.node("div",undefined,"grid topology-grid");
       for (const [key,ro,en] of [["floors","Niveluri","Floors"],["rooms","Încăperi","Rooms"],["manifolds","Distribuitoare","Manifolds"],["circuits","Circuite","Circuits"],["zones","Zone","Zones"],["sources","Surse","Sources"]])
         grid.append(this.card(this.t(ro,en),(t[key]||[]).length));
-      main.append(this.balanceHeader(entry),this.balancePanel(entry));
-      if(this.viewMode==="expert")main.append(grid,this.liveDiagnostics(entry),this.energyHistory(entry),this.fuelEconomics(entry),this.thermalDiagnostics(entry));
-      main.append(this.hybridCost(entry),this.manualEnergy(entry));
+      if(this.dashboardPage==="energy"){
+        if(entry.energy_save_failed)main.append(this.node("p",this.t("Istoricul electric nu a putut fi salvat.","Electricity history could not be saved."),"status-warm"));
+        main.append(this.energyHistory(entry),this.fuelEconomics(entry),this.manualEnergy(entry),this.hybridCost(entry));
+        if(this.viewMode==="expert")main.append(this.exportData(entry));
+        continue;
+      }
+      if(this.dashboardPage==="analysis"){
+        main.append(this.liveDiagnostics(entry),this.defrostHistory(entry),this.modeHistory(entry));
+        if(this.viewMode==="expert")main.append(grid,this.thermalDiagnostics(entry),this.weatherObservations(entry),this.inertiaReview(entry),this.buildingReports(entry),this.exportData(entry));
+        else main.append(this.node("p",this.t("Activează Expert pentru analiza curbei meteo, inerției, rapoarte și export.","Select Expert for weather curve, inertia, reports and export."),"page-intro"));
+        continue;
+      }
+      const showRooms=this.dashboardPage==="home";
+      if(showRooms)main.append(this.balanceHeader(entry),this.balancePanel(entry));
+      else main.append(this.node("p",this.t("Distribuitoare, observații de debit și reglaje manuale.","Distributors, flow observations and manual adjustments."),"page-intro"));
       const rooms = new Map((t.rooms||[]).map(r=>[r.id,r]));
       for (const floor of t.floors||[]) {
+        const floorRooms=(t.rooms||[]).filter(r=>r.floor_id===floor.id);
+        const floorManifolds=(t.manifolds||[]).filter(m=>m.floor_id===floor.id);
+        if(showRooms&&!floorRooms.length||!showRooms&&!floorManifolds.length)continue;
         const section = this.node("section",undefined,"card");
-        const floorTitle=this.node("div",undefined,"hero-heading");floorTitle.append(this.icon("rooms"),this.node("h2",floor.name));section.append(floorTitle);const roomGrid=this.node("div",undefined,"room-grid");section.append(roomGrid);
-        for (const room of (t.rooms||[]).filter(r=>r.floor_id===floor.id)) {
+        const floorTitle=this.node("div",undefined,"hero-heading");floorTitle.append(this.icon(showRooms?"rooms":"loops"),this.node("h2",floor.name));section.append(floorTitle);const roomGrid=this.node("div",undefined,"room-grid");if(showRooms)section.append(roomGrid);
+        for (const room of showRooms?floorRooms:[]) {
           const roomCard=this.node("article",undefined,"room-tile");
           const row = this.node("div",undefined,"room");
           const sample = entry.room_temperatures?.[room.id];
@@ -1947,7 +1991,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
           }
           roomCard.append(detail);roomGrid.append(roomCard);
         }
-        for (const manifold of (t.manifolds||[]).filter(m=>m.floor_id===floor.id)) {
+        for (const manifold of showRooms?[]:floorManifolds) {
           section.append(this.node("h3",manifold.name));
           const loops = this.node("div",undefined,"loops");
           const circuits = (t.circuits||[]).filter(c=>c.manifold_id===manifold.id).sort((a,b)=>a.position-b.position);
@@ -1966,9 +2010,15 @@ class IrpatEfficiencyPanel extends HTMLElement {
         }
         main.append(section);
       }
-      if(this.viewMode==="expert")main.append(this.defrostHistory(entry),this.referenceProfiles(entry),this.weatherObservations(entry),this.inertiaReview(entry),this.modeHistory(entry),this.buildingReports(entry),this.exportData(entry));
+      if(!showRooms){
+        if(!t.manifolds.length)main.append(this.node("p",this.t("Nu există distribuitoare configurate.","No distributors configured."),"muted"));
+        if(this.viewMode==="expert")main.append(this.referenceProfiles(entry));
+        else main.append(this.node("p",this.t("Activează Expert pentru profilurile de referință.","Select Expert for reference profiles."),"page-intro"));
+      }
     }
     main.append(this.node("p",this.t("Temperaturile sunt instantanee (media citirilor disponibile), cu toleranță provizorie ±0,3°C. Citirile expirate (peste 2 ore) sau cu timestamp în viitor sunt excluse. Istoricul local eșantionează la 5 minute, păstrează 8 zile și exclude rapoartele HA mai vechi de 2 ore; golurile rămân vizibile. Debitele se înregistrează manual în jurnal; nu sunt citiri live. Nu se transmit comenzi instalației.","Temperatures are snapshots (mean of available readings), with provisional ±0.3°C tolerance. Stale reports (over 2 hours old) and future timestamps are excluded. Local history samples every 5 minutes, retains 8 days and excludes HA reports older than 2 hours; gaps remain visible. Flows are recorded manually in the journal; they are not live readings. No commands are sent to equipment."),"muted"));
+    main.addEventListener('input',event=>{const form=event.target?.closest?.('form');if(form)form.dataset.unsaved='true';});
+    main.addEventListener('submit',event=>{if(event.target?.dataset)delete event.target.dataset.unsaved;});
     root.append(main);
   }
 }

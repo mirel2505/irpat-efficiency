@@ -73,3 +73,14 @@ electricity assumption. Outputs variable cost per useful kWh and break-even
 COP. No automatic tariff inference, FX, thermostat changes or outdoor switching
 temperature. Scenario inputs are transient and separate from bills and observed
 meter energy. Auxiliary electricity uses the declared common electricity tariff.
+
+## Increment 8 – compact dashboard navigation
+Four mutually exclusive pages: Home (comfort, recommendations, rooms and
+temperature charts), Circuits (distributors and manual observations), Energy
+(meter history, bills, hybrid scenario), Analysis (equipment readings,
+defrost, operating modes). Expert adds reference profiles, thermal review,
+weather/inertia, building reports and export. Preserve the active page through
+refresh and setup; only render the selected section. Four touch-sized buttons,
+no horizontal scrolling for navigation. Prompt when leaving a page containing
+an edited, unsubmitted form. Existing Simple/Expert and heating/cooling
+display toggles remain; none issue hardware commands. UI-only change.

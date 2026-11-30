@@ -12,6 +12,7 @@ function runPanelTests(source) {
       {manifold_id:"other",timestamp:"2026-11-27T13:00:00Z",flows_lmin:{c:8}}]};
   const checks=[
     equal(instance.viewMode,"simple","default simple interface"),
+    equal(instance.dashboardPage,"home","default home dashboard section"),
     equal(instance.recordedFlow(entry,mid,cid),{value:0,timestamp:latest},"zero flow is valid; sort and isolate manifold"),
     equal(instance.recordedFlow(entry,mid,{id:"unknown"}),{value:null,timestamp:latest},"missing flow is not zero"),
     equal(instance.recordedFlow({journal:[]},mid,cid),{value:null,timestamp:null},"empty journal"),
