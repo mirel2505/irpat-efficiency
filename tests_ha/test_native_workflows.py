@@ -107,8 +107,68 @@ async def test_non_admin_cannot_read_or_modify(hass: HomeAssistant, hass_ws_clie
         {"type": f"{DOMAIN}/journal_append", "entry_id": entry.entry_id,
          "manifold_id": "unknown", "readings": {"unknown": 1}, "phase": "observation"},
     ]
+    commands.extend([
+        {"type": f"{DOMAIN}/adjustment_review", "entry_id": entry.entry_id,
+         "zone_id": "z", "snapshot_id": "s", "revision": "invalid", "token": "a"*64,
+         "decision": "keep", "confirmed": True},
+        {"type": f"{DOMAIN}/flow_trial", "entry_id": entry.entry_id, "zone_id": "z",
+         "room_id": "r", "revision": "invalid", "source_min": 7, "source_max": 15,
+         "loop_min": .5, "loop_max": 3, "confirmed": True},
+    ])
     for sequence, command in enumerate(commands, 1):
         await client.send_json({"id": sequence, **command})
         result = await client.receive_json()
         assert not result["success"], result
         assert result["error"]["code"] == "unauthorized", result
+
+
+async def test_beta1_journal_and_history_migrate_without_reset(hass, hass_ws_client, enable_custom_integrations):
+    """Seed version-1 HA stores with legacy data, then load/reload Beta 2 code."""
+    from datetime import datetime, timezone
+    from copy import deepcopy
+    from homeassistant.helpers.storage import Store
+    from custom_components.irpat_efficiency.storage_identity import storage_key
+    from custom_components.irpat_efficiency.journal import make_snapshot
+    from custom_components.irpat_efficiency.history_store import RoomHistory
+
+    topology, floor = add_item(empty_topology(), "floors", "Test floor")
+    topology, zone = add_item(topology, "zones", "Heating")
+    topology, room = add_item(topology, "rooms", "Room", floor_id=floor, heating_target_c=22)
+    topology, mid = add_item(topology, "manifolds", "Manifold", floor_id=floor, zone_id=zone)
+    topology, cid = add_item(topology, "circuits", "Loop", manifold_id=mid, room_id=room, position=1)
+    entry = MockConfigEntry(domain=DOMAIN, title="Beta 1", data={}, options={"topology": topology})
+    entry.add_to_hass(hass)
+    now = datetime.now(timezone.utc)
+    record = make_snapshot(topology, mid, {cid: 1.2}, now=now)
+    record["context"] = {"legacy": True}
+    journal = Store(hass, 1, storage_key(entry, "journal"))
+    history = Store(hass, 1, storage_key(entry, "history"))
+    ts = int(now.timestamp())//300*300
+    old_history = {"rooms": {room: {str(ts): 21.7}}, "configuration_hash": RoomHistory.fingerprint(topology),
+                   "configuration_since": ts}
+    await journal.async_save({"entries": [deepcopy(record)]})
+    await history.async_save(deepcopy(old_history))
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    runtime = hass.data[DOMAIN]
+    assert runtime["journals"][entry.entry_id].entries == [record]
+    assert runtime["journals"][entry.entry_id].reviews == []
+    assert runtime["histories"][entry.entry_id].data == old_history["rooms"]
+    assert entry.options["topology"] == topology
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/journal_append", "entry_id": entry.entry_id,
+                            "manifold_id": mid, "readings": {cid: .9}, "phase": "observation"})
+    reply = await client.receive_json()
+    assert reply["success"], reply
+    await client.send_json({"id": 2, "type": f"{DOMAIN}/adjustment_review", "entry_id": entry.entry_id,
+        "zone_id": zone, "snapshot_id": "missing", "revision": "invalid", "token": "a"*64,
+        "decision": "keep", "confirmed": True})
+    reply = await client.receive_json()
+    assert not reply["success"] and reply["error"]["code"] == "invalid_review"
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    restored = runtime["journals"][entry.entry_id]
+    assert restored.entries[0] == record and len(restored.entries) == 2
+    assert restored.reviews == []
+    assert runtime["histories"][entry.entry_id].data == old_history["rooms"]
+    assert entry.options["topology"] == topology
