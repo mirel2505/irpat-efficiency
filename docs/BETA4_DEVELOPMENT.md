@@ -13,3 +13,14 @@ comfort indication and counts; conservative hydraulic/stability thresholds
 are deliberately unchanged. Home mean uses floor-area weighting only when all
 rooms have complete valid readings and known positive areas; otherwise the
 available complete rooms are equally weighted, with coverage shown.
+
+## Increment 2 — long-term temperature summaries
+Daily mean/min/max/count for completed UTC days, retained 365 days in the
+existing transactional history store. Finalize only days wholly within a
+known configuration epoch, from committed raw observations. Never overwrite
+finalized days, extrapolate gaps or aggregate source-isolation evidence. Legacy
+8-day samples can seed eligible completed days on the next sample. 30/365-day
+chart shows observed daily means and sample coverage, including previous
+configuration days explicitly labeled; no historical target reconstruction.
+Detailed 5-minute history remains 8 days. Archive is in JSON export; no
+Recorder backfill yet and no use of long-term aggregates for balancing advice.

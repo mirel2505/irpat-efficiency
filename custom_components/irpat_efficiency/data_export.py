@@ -27,6 +27,7 @@ def capture(entry_id, name, topology, runtime, now):
         'entry_id': entry_id, 'name': name, 'topology': topology,
         'restore_supported': False,
         'source_isolation_history': {k: v for k, v in history.data.items() if k.startswith(PREFIX)},
+        'daily_temperature_archive': getattr(history, 'daily_archive', {}),
         'temperature_history': {'rooms': {k: v for k, v in history.data.items() if not k.startswith(PREFIX)},
                                 'configuration_hash': history.configuration_hash,
                                 'configuration_since': history.configuration_since,

@@ -583,7 +583,7 @@ async def ws_manual_energy(hass, connection, msg):
     vol.Required("entry_id"): str,
     vol.Required("room_id"): str,
     vol.Required("revision"): str,
-    vol.Required("hours"): vol.In((24, 48, 72, 168)),
+    vol.Required("hours"): vol.In((24, 48, 72, 168, 720, 8760)),
     vol.Required("mode"): vol.In(("heating", "cooling")),
 })
 @websocket_api.require_admin

@@ -13,6 +13,7 @@ from .const import DOMAIN
 from .storage_identity import storage_key
 from .history import compare_room
 from .temperature_chart import room_chart
+from .daily_temperature import chart as daily_chart
 from .history_persistence import current_series, save_sample
 from .temperature_reader import MAX_REPORT_AGE_SECONDS, read_rooms, read_binding
 from .topology import empty_topology
@@ -34,6 +35,7 @@ class RoomHistory:
         self.entry = entry
         self.store = Store(hass, 1, storage_key(entry, "history"))
         self.data = {}
+        self.daily_archive = {}
         self._cancel = None
         self._lock = asyncio.Lock()
         self._closed = False
@@ -82,6 +84,9 @@ class RoomHistory:
             if not isinstance(stored, dict) or not isinstance(stored.get("rooms"), dict):
                 raise ValueError("Invalid irPaT history store")
             self.data = stored["rooms"]
+            self.daily_archive = stored.get("daily_archive", {})
+            if not isinstance(self.daily_archive, dict):
+                raise ValueError("Invalid daily temperature archive")
             self.configuration_hash = stored.get("configuration_hash")
             self.configuration_since = stored.get("configuration_since")
         self._cancel = async_track_time_interval(self.hass, self.async_sample, timedelta(minutes=5))
@@ -119,8 +124,9 @@ class RoomHistory:
             try:
                 saved = await save_sample(self.store, self.data, self.configuration_hash,
                                           self.configuration_since, fingerprint,
-                                          dt_util.utcnow().timestamp(), values)
+                                          dt_util.utcnow().timestamp(), values, archive=self.daily_archive)
                 self.data = saved["rooms"]
+                self.daily_archive = saved["daily_archive"]
                 self.configuration_hash = saved["configuration_hash"]
                 self.configuration_since = saved["configuration_since"]
                 self.save_failed = False
@@ -139,6 +145,8 @@ class RoomHistory:
                 for room in topology["rooms"]}
 
     def chart(self, topology, room_id, hours, mode):
+        if hours in (720, 8760):
+            return daily_chart(topology, self.daily_archive, room_id, hours, dt_util.utcnow().timestamp(), self.fingerprint(topology))
         return room_chart(topology, self.data, room_id, hours, mode,
                           dt_util.utcnow().timestamp(), self.configuration_since,
                           self.configuration_hash == self.fingerprint(topology))

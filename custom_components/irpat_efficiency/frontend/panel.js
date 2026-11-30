@@ -707,7 +707,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     box.append(this.node("summary",this.t("Grafic temperaturi","Temperature chart")));
     const controls=this.node("div",undefined,"chart-controls");
     const period=this.node("select");period.setAttribute("aria-label",this.t("Perioadă grafic","Chart period"));
-    for(const h of [24,48,72,168])period.append(new Option(h===168?this.t("7 zile","7 days"):h+" h",h));
+    for(const h of [24,48,72,168,720,8760])period.append(new Option(h>=168?h/24+" "+this.t("zile","days"):h+" h",h));
     const refresh=this.node("button",this.t("Reîncarcă graficul","Refresh chart"));refresh.type="button";
     controls.append(period,refresh);box.append(controls);
     const output=this.node("div");box.append(output);
@@ -748,15 +748,15 @@ class IrpatEfficiencyPanel extends HTMLElement {
       let run=[],previous=null;
       const flush=()=>{if(run.length===1){const p=run[0];svg.append(svgNode("circle",{cx:x(p[0]),cy:y(p[idx]),r:2,fill:color}));}else if(run.length>1){svg.append(svgNode("polyline",{points:run.map(p=>x(p[0]).toFixed(2)+","+y(p[idx]).toFixed(2)).join(" "),fill:"none",stroke:color,"stroke-width":1.7,"stroke-linejoin":"round"}));}run=[];};
       for(const p of points){if(!Number.isFinite(p[idx])||(previous!==null&&p[0]-previous!==data.step_seconds))flush();if(Number.isFinite(p[idx]))run.push(p);previous=p[0];}flush();
-      const label=t=>new Date(t*1000).toLocaleString(undefined,{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+      const label=t=>new Date(t*1000).toLocaleString(undefined,data.daily_archive?{month:"numeric",day:"numeric",timeZone:"UTC"}:{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
       svg.append(svgNode("text",{x:42,y:128,fill:"currentColor","font-size":9},label(data.start)),svgNode("text",{x:322,y:128,fill:"currentColor","font-size":9,"text-anchor":"end"},label(data.end)));
-      section.append(svg,this.node("small",this.t("Min / Max: ","Min / Max: ")+fmt(Math.min(...values))+" / "+fmt(Math.max(...values)),"muted"));return section;
+      section.append(svg,this.node("small",(data.daily_archive?this.t("Min / Max medii zilnice: ","Min / Max daily means: "):this.t("Min / Max: ","Min / Max: "))+fmt(Math.min(...values))+" / "+fmt(Math.max(...values)),"muted"));return section;
     };
     result.append(draw(1,this.t("Interior","Indoor"),"var(--ir-accent)",data.target_c));
-    result.append(this.node("small",this.t("Ținta actuală (linie punctată): ","Current target (dashed line): ")+fmt(data.target_c)+" · "+this.t("Acoperire: ","Coverage: ")+pct(data.room_coverage),"muted"));
+    result.append(this.node("small",(data.daily_archive?"":this.t("Ținta actuală (linie punctată): ","Current target (dashed line): ")+fmt(data.target_c)+" · ")+this.t("Acoperire: ","Coverage: ")+pct(data.room_coverage),"muted"));
     result.append(draw(2,this.t("Exterior","Outdoor"),"#22a094",null));
     result.append(this.node("small",this.t("Acoperire exterior: ","Outdoor coverage: ")+pct(data.outdoor_coverage),"muted"),
-      this.node("p",this.t("Citiri la 5 minute, doar configurația actuală. Golurile rămân vizibile. Exteriorul are scară separată; orele sunt afișate în fusul browserului.","Five-minute readings, current configuration only. Gaps remain visible. Outdoor uses a separate scale; times use the browser timezone."),"muted"));
+      this.node("p",data.daily_archive?this.t("Medii observate pe zile UTC încheiate. Golurile și zilele schimbării configurației nu sunt completate. Zile din configurații anterioare: ","Observed means for completed UTC days. Gaps and configuration transition days are not filled. Days from previous configurations: ")+(data.historical_configuration_days||0)+". "+this.t("Nu sunt folosite pentru recomandări.","Not used for advice."):this.t("Citiri la 5 minute, doar configurația actuală. Golurile rămân vizibile. Exteriorul are scară separată; orele sunt afișate în fusul browserului.","Five-minute readings, current configuration only. Gaps remain visible. Outdoor uses a separate scale; times use the browser timezone."),"muted"));
     return result;
   }
 
