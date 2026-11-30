@@ -25,6 +25,7 @@ from .thermal_review import review_curve, review_inertia
 from .balance_advice import recommendations
 from .adjustment_memory import DECISIONS
 from .flow_trial import trial_candidate
+from .hybrid_evidence import read_modes
 from .data_export import CSV_SECTIONS, capture as capture_export, serialize as serialize_export
 
 _LOGGER = logging.getLogger(__name__)
@@ -487,6 +488,7 @@ async def ws_adjustment_review(hass, connection, msg):
     vol.Required("zone_id"): str,
     vol.Required("room_id"): str,
     vol.Required("revision"): str,
+    vol.Optional("selected_source_id"): str,
     vol.Required("source_min"): vol.Any(int, float),
     vol.Required("source_max"): vol.Any(int, float),
     vol.Required("loop_min"): vol.Any(int, float),
@@ -508,6 +510,8 @@ def ws_flow_trial(hass, connection, msg):
                                       history.configuration_since, journal.reviews),
             journal.reviews, history.configuration_since, journal.entries,
             read_telemetry(hass, topology), now, msg["zone_id"], msg["room_id"],
+            series=history.data, modes=read_modes(hass, topology, now),
+            selected_source_id=msg.get("selected_source_id"),
             **{key: msg[key] for key in ("source_min", "source_max", "loop_min", "loop_max", "confirmed")})
     except (ValueError, KeyError, TypeError) as exc:
         connection.send_error(msg["id"], "invalid_review", str(exc))

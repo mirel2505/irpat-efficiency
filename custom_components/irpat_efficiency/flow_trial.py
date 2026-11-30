@@ -5,7 +5,8 @@ a hydraulic model or a guarantee of minimum equipment flow.
 """
 from datetime import datetime
 from math import floor
-from .weather_history import valid
+from .weather_history import valid, SLOT
+from .hybrid_evidence import isolation_samples, current_source, window_source
 
 MAX_AGE = 900
 STEP_RESOLUTION = .05
@@ -14,7 +15,7 @@ EPS = 1e-9
 
 def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
                     zone_id, room_id, *, source_min, source_max, loop_min, loop_max,
-                    confirmed=False):
+                    confirmed=False, series=None, modes=None, selected_source_id=None):
     def blocked(reason):
         return {"status": reason, "advisory_only": True}
     if confirmed is not True:
@@ -23,17 +24,31 @@ def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
         return blocked("limits_required")
     if not (0 < source_min < source_max and 0 < loop_min < loop_max):
         return blocked("invalid_limits")
-    # Until hydraulic boundaries are modeled explicitly, only a single direct
-    # source/manifold/zone is eligible. Hybrid and coupled networks are excluded.
+    # Only a direct single-manifold network, including proven alternate sources.
     sources = topology.get("sources", [])
     manifolds = topology.get("manifolds", [])
     zones = topology.get("zones", [])
-    if (len(sources) != 1 or len(manifolds) != 1 or len(zones) != 1
+    if (not sources or len(manifolds) != 1 or len(zones) != 1
             or zones[0]["id"] != zone_id or manifolds[0]["zone_id"] != zone_id
-            or sources[0].get("zone_ids") != [zone_id]
-            or sources[0].get("source_type") in ("hybrid", "unintegrated", "other", None)):
+            or any(s.get("zone_ids") != [zone_id] or s.get("source_type") in
+                   ("hybrid", "unintegrated", "other", None) for s in sources)):
         return blocked("unsupported_boundary")
-    source, manifold = sources[0], manifolds[0]
+    hybrid = len(sources) > 1
+    if hybrid:
+        if selected_source_id is None:
+            return blocked("unsupported_boundary")
+        active = current_source(topology, isolation_samples(topology, modes or {}, telemetry, now))
+        if active is None or active != selected_source_id:
+            return blocked("source_isolation_required")
+        end = int(now)//SLOT*SLOT
+        if window_source(topology, series or {}, end-2*86400, end) != active:
+            return blocked("source_history_required")
+        source = next(s for s in sources if s["id"] == active)
+    else:
+        source = sources[0]
+        if selected_source_id is not None and selected_source_id != source["id"]:
+            return blocked("unsupported_boundary")
+    manifold = manifolds[0]
     row = advice.get(zone_id, {})
     room = row.get("rooms", {}).get(room_id, {})
     direction = room.get("direction")
@@ -42,7 +57,8 @@ def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
             or direction not in ("increase", "decrease") or len(room.get("circuits", [])) != 1
             or effect.get("status") != "observed_effect"
             or effect.get("saved_review", {}).get("decision") != "keep"
-            or effect.get("outcome") != "improved"):
+            or effect.get("outcome") != "improved"
+            or (hybrid and effect.get("source_id") != source["id"])):
         return blocked("advice_not_ready")
     cid = room["circuits"][0]["id"]
     ids = {c["id"] for c in topology.get("circuits", []) if c["manifold_id"] == manifold["id"]}
@@ -94,6 +110,8 @@ def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
                 or review.get("manual_review") is not True or e.get("flow_direction") != direction
                 or not valid(e.get("outdoor_after_c")) or abs(e["outdoor_after_c"]-outdoor[-1]) > 1.5):
             continue
+        if hybrid and e.get("source_id") != source["id"]:
+            continue
         f = e.get("flow", {})
         n = e.get("normalized_changes", {})
         before_values = [v.get("before_lmin") for v in n.values()]
@@ -129,6 +147,7 @@ def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
     change = round(sign*step, 2)
     return {"status": "manual_trial", "advisory_only": True, "automatic_control": False,
             "circuit_id": cid, "snapshot_id": latest["id"], "comparable_count": len(comparable),
+            "source_id": source["id"], "alternate_source_evidence": hybrid,
             "current_lmin": current, "change_lmin": change,
             "trial_lmin": round(current+change, 3),
             "source_flow_lmin": source_flow,

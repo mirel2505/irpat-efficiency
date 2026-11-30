@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 from custom_components.irpat_efficiency.flow_trial import trial_candidate
+from custom_components.irpat_efficiency.hybrid_evidence import mode_key
 
 
 class FlowTrialTests(unittest.TestCase):
@@ -75,3 +76,43 @@ class FlowTrialTests(unittest.TestCase):
 
     def test_loop_bound(self):
         self.assertEqual(self.call(loop_min=1.98)["status"], "step_too_small")
+
+    def hybrid(self):
+        self.t["sources"][0]["mode_binding"] = {"entity_id": "sensor.mode_s"}
+        self.t["sources"].append({"id": "gas", "zone_ids": ["z"], "source_type": "gas",
+                                  "mode_binding": {"entity_id": "sensor.mode_gas"}})
+        self.s[0]["entity_id"] = "sensor.flow_s"
+        self.s.append(dict(self.s[0], owner_id="gas", entity_id="sensor.flow_gas", value=0))
+        self.modes = {"s": {"status": "reported", "mode": "heating"},
+                      "gas": {"status": "reported", "mode": "off"}}
+        end = self.now//300*300
+        self.series = {mode_key(s): {str(k): v for k in range(end-172800,end,300)}
+                       for s,v in (("s",1),("gas",0))}
+        self.a["z"]["adjustment_effect"]["source_id"] = "s"
+        for r in self.r:
+            r["effect"]["source_id"] = "s"
+
+    def hybrid_call(self):
+        return self.call(selected_source_id="s", modes=self.modes, series=self.series)
+
+    def test_alternate_source_trial(self):
+        self.hybrid()
+        r = self.hybrid_call()
+        self.assertEqual(r["status"], "manual_trial")
+        self.assertEqual(r["source_id"], "s")
+        self.assertTrue(r["alternate_source_evidence"])
+
+    def test_hybrid_wrong_historical_source(self):
+        self.hybrid()
+        self.r[1]["effect"]["source_id"] = "gas"
+        self.assertEqual(self.hybrid_call()["status"], "learning_required")
+
+    def test_hybrid_live_other_flow(self):
+        self.hybrid()
+        self.s[1]["value"] = .02
+        self.assertEqual(self.hybrid_call()["status"], "source_isolation_required")
+
+    def test_hybrid_gap(self):
+        self.hybrid()
+        self.series[mode_key("gas")].pop(next(iter(self.series[mode_key("gas")])))
+        self.assertEqual(self.hybrid_call()["status"], "source_history_required")
