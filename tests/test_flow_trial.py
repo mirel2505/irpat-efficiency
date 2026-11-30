@@ -25,7 +25,8 @@ class FlowTrialTests(unittest.TestCase):
                   "normalized_changes": {"a": {"before_lmin": 2.1}, "b": {"before_lmin": 7.9}},
                   "relative_response_c": -.3}
         self.r = [{"epoch": 0, "circuit_id": "a", "manual_review": True, "decision": "keep",
-                   "effect": dict(effect, snapshot_id=i)} for i in ("old1", "old2")]
+                   "effect": dict(effect, snapshot_id=i, before_start=n*1000, after_end=(n+1)*1000)}
+                  for n, i in enumerate(("old1", "old2"))]
 
     def call(self, **kw):
         args = dict(source_min=7., source_max=15., loop_min=.5, loop_max=3., confirmed=True)
@@ -116,3 +117,20 @@ class FlowTrialTests(unittest.TestCase):
         self.hybrid()
         self.series[mode_key("gas")].pop(next(iter(self.series[mode_key("gas")])))
         self.assertEqual(self.hybrid_call()["status"], "source_history_required")
+
+    def test_duplicate_review_not_independent(self):
+        self.r[1]["effect"] = dict(self.r[0]["effect"])
+        self.assertEqual(self.call()["status"], "nonindependent_history")
+
+    def test_overlapping_reviews_not_independent(self):
+        self.r[1]["effect"]["before_start"] = 900
+        self.assertEqual(self.call()["status"], "nonindependent_history")
+
+    def test_negative_headroom_uses_both_measurements(self):
+        self.s[0]["value"] = .63
+        self.assertEqual(self.call(source_min=9.2)["status"], "outside_limits")
+
+    def test_wrong_signed_review(self):
+        self.r[1]["effect"]["flow"] = dict(self.r[1]["effect"]["flow"], difference_lmin=.2)
+        self.r[1]["effect"]["relative_response_c"] = .3
+        self.assertEqual(self.call()["status"], "conflicting_history")

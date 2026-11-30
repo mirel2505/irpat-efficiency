@@ -66,3 +66,13 @@ unproven isolation. Five-minute snapshots cannot establish physical continuity
 or valve isolation; manual direct-pipe and operating review is still mandatory.
 Evidence is retained in the existing history store with reserved keys; JSON
 export separates it from temperatures. No existing history is synthesized.
+
+## Audit fixes
+- Source-coupled zones share the settling gate. While an intervention is within
+  its 48 h settling + 24 h observation interval, local advice in affected zones
+  is suppressed. Curve advice is suppressed while adjustment review blocks it.
+- If fresh recomputation disagrees with saved review evidence, do not silently
+  use the old observation. Quantitative trials remain blocked.
+- Quantitative evidence must contain distinct, nonoverlapping observation
+  windows, consistent direction and source. Reserve calculations use the
+  conservative low/high of measured source and summed manifold flow.

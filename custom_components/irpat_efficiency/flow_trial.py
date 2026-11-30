@@ -96,7 +96,9 @@ def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
     current = flows[cid]
     # User-supplied limits refer to manufacturer/source and circuit constraints.
     reserve = max(.5, source_min*.1)
-    if not (source_min+reserve <= source_flow <= source_max-reserve
+    # Account for disagreement between the two observed totals; neither is a prediction.
+    low_flow, high_flow = min(source_flow, total), max(source_flow, total)
+    if not (source_min+reserve <= low_flow <= high_flow <= source_max-reserve
             and loop_min <= current <= loop_max):
         return blocked("outside_limits")
     outdoor = row.get("outdoor_means_c", [])
@@ -104,6 +106,8 @@ def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
     if not outdoor or not valid(outdoor[-1]) or not valid(error):
         return blocked("advice_not_ready")
     comparable = []
+    seen = set()
+    windows = []
     for review in reviews:
         e = review.get("effect", {})
         if (review.get("epoch") != epoch or review.get("circuit_id") != cid
@@ -125,8 +129,16 @@ def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
             return blocked("conflicting_history")
         delta, response = f.get("difference_lmin"), e.get("relative_response_c")
         if (not valid(delta) or not valid(response) or abs(delta) < .05-EPS
-                or response*delta <= 0):
+                or response*delta <= 0 or (delta > 0) != (direction == "increase")):
             return blocked("conflicting_history")
+        sid = e.get("snapshot_id")
+        start, stop = e.get("before_start"), e.get("after_end")
+        if (not isinstance(sid, str) or not sid or sid in seen
+                or not valid(start) or not valid(stop) or not epoch <= start < stop <= now
+                or any(start < b and a < stop for a, b in windows)):
+            return blocked("nonindependent_history")
+        seen.add(sid)
+        windows.append((start, stop))
         comparable.append((abs(delta), abs(response/delta)))
     if len(comparable) < 2:
         return blocked("learning_required")
@@ -137,7 +149,7 @@ def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
     if sign*error >= -.3:
         return blocked("advice_not_ready")
     room_headroom = loop_max-current if sign > 0 else current-loop_min
-    source_headroom = source_max-reserve-source_flow if sign > 0 else source_flow-source_min-reserve
+    source_headroom = source_max-reserve-high_flow if sign > 0 else low_flow-source_min-reserve
     cap = min(min(x[0] for x in comparable), .2, .1*current,
               (abs(error)-.3)/2/max(x[1] for x in comparable),
               room_headroom, source_headroom)
