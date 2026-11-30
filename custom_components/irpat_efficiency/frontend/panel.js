@@ -855,6 +855,31 @@ class IrpatEfficiencyPanel extends HTMLElement {
     return detail;
   }
 
+  areaMetrics(entry) {
+    const rows=entry.area_metrics||{};
+    if(!Object.keys(rows).length)return this.node("div");
+    const box=this.node("section",undefined,"card");
+    box.append(this.node("h2",this.t("Indicatori pe m²","Per-area metrics")));
+    for(const s of entry.topology.sources){
+      const r=rows[s.id];if(!r)continue;
+      box.append(this.node("h3",s.name));
+      if(!Number.isFinite(r.area_m2)||r.area_m2<=0){box.append(this.node("p",this.t("Completează suprafețele camerelor și legăturile circuitelor/zonelor.","Complete room areas and circuit/zone mappings."),"muted"));continue;}
+      box.append(this.node("small",this.t("Suprafață deservită configurată acum: ","Currently configured served area: ")+r.area_m2.toFixed(2)+" m²","muted"));
+      const g=this.node("div",undefined,"grid");
+      const fmt=(v,u)=>Number.isFinite(v)?v.toFixed(2)+" "+u:"—";
+      g.append(this.card(this.t("Putere termică măsurată","Measured heat power"),fmt(r.thermal_measured_w_m2,"W/m²")),
+        this.card(this.t("Putere termică estimată","Estimated heat power"),fmt(r.thermal_calculated_w_m2,"W/m²")),
+        this.card(this.t("Putere electrică","Electric power"),fmt(r.electrical_w_m2,"W/m²")));
+      for(const [k,ro,en] of [["daily","Astăzi","Today"],["monthly","Luna curentă","This month"],["annual","Anul curent","This year"]]){
+        const v=r.periods?.[k];if(!v)continue;
+        const card=this.card(this.t(ro,en),fmt(v.electric_kwh_m2,"kWh/m²"));
+        card.append(this.node("small",this.t("Acoperire electrică: ","Electric coverage: ")+(Number.isFinite(v.coverage)?(v.coverage*100).toFixed(1)+"%":"—"),"muted"));g.append(card);
+      }
+      box.append(g);
+    }
+    box.append(this.node("p",this.t("Raportare la suprafața configurată acum, nu necesar termic de proiectare sau certificat energetic. În hibrid aceeași suprafață poate apărea la mai multe surse; nu aduna suprafețele sau indicatorii. Consum observat, fără extrapolare.","Normalized by currently configured area, not design heat load or energy certification. In hybrid systems the same area may appear for several sources; do not sum areas or indicators. Observed consumption, no extrapolation."),"muted"));return box;
+  }
+
   energyHistory(entry) {
     const history=entry.energy_history||{};
     const box=this.node("section",undefined,"card");
@@ -2038,6 +2063,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       if(this.dashboardPage==="energy"){
         if(entry.energy_save_failed)main.append(this.node("p",this.t("Istoricul electric nu a putut fi salvat.","Electricity history could not be saved."),"status-warm"));
         main.append(this.energyHistory(entry),this.fuelEconomics(entry),this.manualEnergy(entry),this.hybridCost(entry));
+        if(this.viewMode==='expert')main.append(this.areaMetrics(entry));
         if(this.viewMode==="expert")main.append(this.exportData(entry));
         continue;
       }

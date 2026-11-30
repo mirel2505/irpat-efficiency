@@ -18,6 +18,7 @@ from .dashboard_config import snapshot, revision, apply_action
 from .temperature_reader import read_rooms
 from .telemetry_reader import read_telemetry
 from .live_diagnostics import live_diagnostics
+from .area_metrics import overview as area_overview
 from .fuel_economics import economic_overview
 from .hybrid_cost import candidate_pairs, scenario as hybrid_scenario, observed_overview
 from .operation_mode import classify_mode
@@ -124,6 +125,7 @@ def ws_overview(hass, connection, msg):
                 binding, state.state if state else None,
                 reported.timestamp() if reported else None, dt_util.utcnow().timestamp())
         energy_history = energy.overview(topology, telemetry) if energy else {}
+        live = live_diagnostics(topology, telemetry, rooms, dt_util.utcnow().timestamp())
         overview.append({"entry_id": entry.entry_id, "name": entry.title, "topology": topology, "revision": revision(entry),
                          "integration_version": hass.data[DOMAIN].get("integration_version"),
                          "outdoor": history.outdoor_overview(topology) if history else None,
@@ -147,7 +149,8 @@ def ws_overview(hass, connection, msg):
                          "fuel_save_failed": energy.fuel_save_failed if energy else False,
                          "economics": economic_overview(topology),
                          "hybrid_pairs": candidate_pairs(topology),
-                         "live_diagnostics": live_diagnostics(topology, telemetry, rooms, dt_util.utcnow().timestamp()),
+                         "live_diagnostics": live,
+                         "area_metrics": area_overview(topology, energy_history if energy and not energy.save_failed else {}, live),
                          "history": history.overview(topology) if history else {},
                          "history_save_failed": history.save_failed if history else False,
                          "thermal_diagnostics": history.diagnostics(topology, journal.entries) if history and journal else {},

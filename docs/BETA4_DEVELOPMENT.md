@@ -41,3 +41,11 @@ no retrospective calibration or backfilling the recommendation ledger.
 This is on-demand Recorder viewing, not yet a persistent import. HA History
 must be enabled and Recorder retention/exclusions determine availability.
 Native API reference: https://github.com/home-assistant/core/blob/dev/homeassistant/components/history/websocket_api.py
+
+## Increment 5 — per-area observed metrics
+Source served area counts unique, mapped rooms with complete positive areas;
+reject unassigned loops and rooms spanning outside the source's zones. Expert
+Energy page shows W/m² (measured and calculated heat separate, signed values)
+and observed electric kWh/m² with coverage. Current area is the denominator,
+not reconstructed historical area or design heat demand. Hybrid source areas
+may overlap and must not be added.
