@@ -51,7 +51,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
   }
 
   async refresh(quiet = false) {
-    if (!this._hass || this.busy || this.journalSaving || this.setup || this.setupBusy || (quiet && (this.hasUnsavedForm() || this.shadowRoot.querySelector('details.journal[open], details.room-detail[open]') || this.shadowRoot.activeElement?.closest?.('.balance-form')))) return;
+    if (!this._hass || this.busy || this.journalSaving || this.setup || this.setupBusy || (quiet && (this.hasUnsavedForm() || this.shadowRoot.querySelector('details.journal[open], details.room-detail[open], .help-topic[open], .help-search:focus') || this.shadowRoot.activeElement?.closest?.('.balance-form')))) return;
     this.busy = true;
     if (!quiet) this.render();
     try {
@@ -1098,7 +1098,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
 
   // Local vector icons, no network or emoji font dependency.
   icon(name) {
-    const paths={home:"M3 10 12 3l9 7v10h-6v-7H9v7H3z",rooms:"M3 19V7m0 8h18m0 4V9h-9v6M3 11h5a3 3 0 0 1 3 3v1",sensor:"M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0ZM12 8v8",loops:"M3 5h18M3 19h18M6 5v14M12 5v14M18 5v14",heat:"M12 3c1 5 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 4 3 4 3 4 2-3 0-7 0-10Z",check:"m5 12 4 4L19 6",weather:"M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10",target:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8",settings:"M4 7h16M4 17h16M8 4v6m8 4v6",up:"M12 20V4m-6 6 6-6 6 6",down:"M12 4v16m-6-6 6 6 6-6",clock:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 4v5l3 2",energy:"m13 2-9 12h7l-1 8 10-12h-7z",analysis:"M3 3v18h18M6 16l5-6 4 3 5-7"};
+    const paths={home:"M3 10 12 3l9 7v10h-6v-7H9v7H3z",rooms:"M3 19V7m0 8h18m0 4V9h-9v6M3 11h5a3 3 0 0 1 3 3v1",sensor:"M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0ZM12 8v8",loops:"M3 5h18M3 19h18M6 5v14M12 5v14M18 5v14",heat:"M12 3c1 5 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 4 3 4 3 4 2-3 0-7 0-10Z",check:"m5 12 4 4L19 6",weather:"M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10",target:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8",settings:"M4 7h16M4 17h16M8 4v6m8 4v6",up:"M12 20V4m-6 6 6-6 6 6",down:"M12 4v16m-6-6 6 6 6-6",clock:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 4v5l3 2",energy:"m13 2-9 12h7l-1 8 10-12h-7z",analysis:"M3 3v18h18M6 16l5-6 4 3 5-7",help:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m-3 6a3 3 0 1 1 4 3l-1 1v1m0 3h.01"};
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","24");svg.setAttribute("height","24");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.7");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");svg.classList.add("line-icon");
     const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",paths[name]||paths.settings);svg.append(p);return svg;
@@ -1719,10 +1719,46 @@ class IrpatEfficiencyPanel extends HTMLElement {
     const advanced=this.node("a",this.t("Setări avansate / Expert în Home Assistant","Advanced / Expert settings in Home Assistant"),"action");advanced.href="/config/integrations";box.append(advanced);
   }
 
+  helpCenter() {
+    const box=this.node("section",undefined,"card");
+    box.append(this.node("h2",this.t("Ajutor și tutoriale","Help and tutorials")));
+    const search=this.node("input");search.type="search";search.placeholder=this.t("Caută în ghid…","Search the guide…");search.setAttribute("aria-label",this.t("Caută în ghid","Search the guide"));search.className="help-search";box.append(search);
+    const topics=[
+      ["Primii pași","Getting started","Configurează etaje, camere, senzori de temperatură, zone, distribuitoare și circuite. Asociază sursele dacă ai senzori disponibili. Definește țintele de analiză, nu setpointurile termostatelor. Nu este necesar un contor inteligent.","Configure floors, rooms, temperature sensors, zones, distributors and loops. Link sources if sensors are available. Define analysis targets, not thermostat setpoints. Smart meters are optional."],
+      ["Echilibrare hidraulică","Hydraulic balancing","Notează toate debitele reale într-o observație inițială. Respectă limitele de debit și presiune ale producătorului; nu opri protecțiile. Un debit egal nu garantează un necesar egal. Când modifici fizic un debitmetru, recitește toate circuitele și înregistrează reglajul.","Record all actual flows in an initial observation. Follow manufacturer flow and pressure limits; never disable safeguards. Equal flow does not imply equal demand. After physically adjusting a flow meter, remeasure every loop and log the change."],
+      ["Recomandări și stabilizare","Advice and settling","Algoritmul solicită minimum 48 h de observație și 90% citiri comune pe fiecare zi eligibilă. Nu regla repetat în perioada de stabilizare. Compară abaterile relative și condițiile meteo. Valorile de probă sunt orientative, nu comenzi sau garanții.","The algorithm requires at least 48 h of observation and 90% common readings per eligible day. Avoid repeated adjustments during settling. Compare relative errors and weather. Trial values are advisory, not commands or guarantees."],
+      ["Curba de compensare meteo","Weather compensation curve","Dacă toate camerele sunt aproximativ echilibrate, dar prea reci sau prea calde, verifică nivelul curbei în condiții comparabile. O singură cameră rece nu justifică ridicarea curbei pentru toată casa. Nu interpreta o abatere de 1°C ca o modificare obligatorie de 1°C pe tur.","If rooms are relatively balanced but all too cold or warm, review curve level under comparable conditions. One cold room does not justify raising the whole-house curve. A 1°C error does not imply a mandatory 1°C supply adjustment."],
+      ["Senzori, calibrare și toleranță","Sensors, calibration and tolerance","Folosește temperatura reală, nu ținta termostatului. Corecția locală se adaugă după conversia în °C, fără modificarea entității HA. Verifică senzorul cu o referință adecvată. Toleranța individuală schimbă indicatorul de confort, nu pragurile de reglaj. Modificările de configurație reiau colectarea eligibilă.","Use actual temperature, not the thermostat target. Local correction is added after °C conversion without modifying HA entities. Verify with a suitable reference. Individual tolerance changes comfort display, not adjustment thresholds. Configuration changes restart eligible collection."],
+      ["Istoric și acoperirea datelor","History and coverage","Datele lipsă nu sunt zero. Istoricul detaliat păstrează 8 zile, iar mediile zilnice eligibile până la 365 zile UTC încheiate. Nu se inventează date anterioare instalării. Mediile pe termen lung pot proveni din configurații diferite și nu sunt folosite la reglaje.","Missing data is not zero. Detailed history retains eight days and eligible daily means up to 365 completed UTC days. No invented pre-installation readings. Long-term means can span configurations and are not used for adjustments."],
+      ["Consum electric, gaz și GPL","Electricity, gas and LPG","În Energie poți salva facturi sau cantități oricând. Alege kWh, m³, litri sau kg conform combustibilului, și lei/euro. Alimentarea rezervorului nu înseamnă consum. Contoarele HA trebuie să reprezinte indexul cumulativ, nu puterea sau nivelul rezervorului. Datele manuale și automate nu se însumează.","In Energy you can record bills or quantities whenever you choose. Select kWh, m³, liters or kg as applicable, and RON/EUR. A refill is not consumption. HA counters must represent cumulative consumption, not power or tank level. Manual and automatic records are not summed."],
+      ["COP, putere și energie","COP, power and energy","Puterea se exprimă în W/kW, energia în kWh. Raportul Q/E agregat este energia termică asociată împărțită la energia electrică asociată. Acoperirea redusă sau excluderea ACM, standby și degivrare înseamnă că raportul nu este COP integral. Nu media rapoarte instantanee pentru consumul lunar.","Power is W/kW; energy is kWh. Aggregated Q/E is matched thermal energy divided by matched electricity. Low coverage or excluding DHW, standby and defrost means the ratio is not full-period COP. Do not average instantaneous ratios for monthly performance."],
+      ["Sistem hibrid","Hybrid system","Asociază fiecare sursă cu zonele și contoarele sale. Calculatorul compară ipoteze de tarif, COP, putere calorifică și randament pe aceeași bază. Nu stabilește automat temperatura de comutare. Reglajele cantitative hibride cer dovezi de funcționare alternativă și izolare; nu se aplică funcționării simultane.","Link each source to its zones and meters. The calculator compares tariff, COP, calorific value and efficiency assumptions on consistent bases. It does not choose a switching temperature automatically. Quantitative hybrid trials require alternate-operation isolation evidence; simultaneous operation is unsupported."],
+      ["Degivrări și recuperare","Defrost and recovery","Pentru căldura extrasă confirmă un senzor de putere termică negativă în degivrare. Urmărim revenirea temperaturii turului la referința anterioară în limita provizorie de 60 min și 0,3°C. Consumul observat la recuperare nu demonstrează energie suplimentară sau revenirea temperaturii casei.","For extracted heat, confirm a sensor reporting negative thermal power during defrost. Supply recovery is observed against the previous reference within provisional 60 min and 0.3°C limits. Observed recovery electricity does not prove excess energy or recovered room temperature."],
+      ["Răcire și condens","Cooling and condensation","Punctul de rouă depinde de temperatură și umiditate. Temperatura turului nu este temperatura pardoselii. Lipsa avertizării nu certifică siguranța; păstrează protecțiile fizice anti-condens. Optimizarea automată a curbei de răcire nu este disponibilă.","Dew point depends on temperature and humidity. Supply temperature is not floor surface temperature. No warning does not certify safety; retain physical condensation protection. Automatic cooling-curve optimization is unavailable."],
+      ["Backup, export și actualizări","Backup, export and updates","Fă backup din Settings → System → Backups înainte de actualizare. Nu șterge integrarea sau configurația. Exporturile CSV/JSON sunt pentru analiză, nu restaurare directă. La revenirea la versiuni mai vechi poate fi necesară restaurarea unui backup compatibil.","Back up via Settings → System → Backups before updating. Do not delete the integration or reset configuration. CSV/JSON exports are for analysis, not direct restoration. Downgrading may require restoring a compatible backup."]
+    ];
+    const list=this.node("div");box.append(list);
+    const normalize=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    const render=()=>{
+      list.replaceChildren();const q=normalize(search.value.trim());
+      for(const [ro,en,bodyRo,bodyEn] of topics){
+        if(q&&!normalize([ro,en,bodyRo,bodyEn].join(" ")).includes(q))continue;
+        const d=this.node("details",undefined,"help-topic");d.append(this.node("summary",this.t(ro,en)),this.node("p",this.t(bodyRo,bodyEn)));list.append(d);
+      }
+      if(!list.children.length)list.append(this.node("p",this.t("Niciun rezultat.","No results."),"muted"));
+    };
+    search.addEventListener("input",render);render();
+    const links=this.node("div",undefined,"help-links");
+    for(const [ro,en,href] of [["Documentație","Documentation","https://github.com/mirel2505/irpat-efficiency"],["Raportează o problemă","Report an issue","https://github.com/mirel2505/irpat-efficiency/issues"]]){
+      const a=this.node("a",this.t(ro,en));a.href=href;a.target="_blank";a.rel="noopener noreferrer";links.append(a);
+    }
+    box.append(links);return box;
+  }
+
   dashboardNavigation() {
     const nav=this.node("nav",undefined,"dashboard-nav");
     nav.setAttribute("aria-label",this.t("Secțiuni THERMELYVO","THERMELYVO sections"));
-    for(const [key,icon,ro,en] of [["home","home","Acasă","Home"],["flows","loops","Circuite","Circuits"],["energy","energy","Energie","Energy"],["analysis","analysis","Analiză","Analysis"]]){
+    for(const [key,icon,ro,en] of [["home","home","Acasă","Home"],["flows","loops","Circuite","Circuits"],["energy","energy","Energie","Energy"],["analysis","analysis","Analiză","Analysis"],["help","help","Ajutor","Help"]]){
       const button=this.node("button");button.type="button";button.dataset.page=key;
       button.append(this.icon(icon),this.node("span",this.t(ro,en)));
       if(this.dashboardPage===key)button.setAttribute("aria-current","page");
@@ -1845,11 +1881,13 @@ class IrpatEfficiencyPanel extends HTMLElement {
       .dashboard-toggles .mode button[aria-pressed=true]{background:color-mix(in srgb,var(--ir-violet) 24%,var(--card-background-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ir-violet) 55%,transparent)}
       .thermal-mode button[aria-pressed=true]:first-child{background:color-mix(in srgb,var(--ir-warm) 22%,var(--card-background-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ir-warm) 50%,transparent)}
       .thermal-mode button[aria-pressed=true]:last-child{background:color-mix(in srgb,var(--ir-cold) 22%,var(--card-background-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ir-cold) 50%,transparent)}
-      .dashboard-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0 9px;padding:3px;border:1px solid var(--ir-edge);border-radius:11px;background:var(--card-background-color)}
+      .dashboard-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:6px 0 9px;padding:3px;border:1px solid var(--ir-edge);border-radius:11px;background:var(--card-background-color)}
       .dashboard-nav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;min-height:48px;min-width:0;padding:4px 2px;font-size:.78rem;line-height:1.15;background:transparent;color:var(--secondary-text-color);overflow-wrap:anywhere}
       .dashboard-nav .line-icon{width:19px;height:19px;color:inherit}
       .dashboard-nav button[aria-current=page]{color:var(--primary-text-color);background:color-mix(in srgb,var(--ir-violet) 21%,var(--card-background-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ir-violet) 55%,transparent)}
       .dashboard-nav button[aria-current=page] .line-icon{color:var(--ir-accent)}
+      .help-search{box-sizing:border-box;width:100%;min-height:44px;padding:8px;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--ir-edge);border-radius:8px;font:inherit}
+      .help-topic{border-bottom:1px solid var(--ir-edge);padding:6px 0}.help-topic summary{cursor:pointer;min-height:28px;font-weight:600}.help-topic p{line-height:1.55}.help-links{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}.help-links a{color:var(--primary-color)}
       .page-intro{font-size:.8rem;margin:3px 2px 8px;color:var(--secondary-text-color)}
       .installation-title{font-size:.83rem;margin:4px 2px;color:var(--secondary-text-color);font-weight:600}
       .card{padding:8px;margin-bottom:7px;border-radius:12px;background:var(--ir-surface)}
@@ -1920,6 +1958,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     if (this.busy) main.append(this.node("p",this.t("Se încarcă…","Loading…")));
     if (this.error) main.append(this.node("p",this.t("Nu s-a putut încărca configurația. Încearcă din nou.","Could not load configuration. Try again.")));
     if (!this.busy && !this.error && !this.entries.length) main.append(this.node("p",this.t("Nu există o configurație activă.","No active configuration.")));
+    if(this.dashboardPage==="help"){main.append(this.helpCenter());root.append(main);return;}
     for (const entry of this.entries) {
       const t = entry.topology;
       main.append(this.node("h2",entry.name,"installation-title"));

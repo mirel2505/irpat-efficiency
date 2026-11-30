@@ -143,6 +143,13 @@ def run_case(browser, language, width, dark):
     assert panel.locator("script").count() == 0
     expect(panel.get_by_role("button", name=word("Simplu","Simple"), exact=True)).to_have_attribute("aria-pressed","true")
     expect(panel.locator(".dashboard-nav button[aria-current=page]")).to_have_text(word("Acasă","Home"))
+    panel.locator("button[data-page=help]").click()
+    expect(panel.get_by_role("heading",name=word("Ajutor și tutoriale","Help and tutorials"))).to_be_visible()
+    panel.get_by_role("searchbox",name=word("Caută în ghid","Search the guide")).fill("zzzz-invalid")
+    expect(panel.get_by_text(word("Niciun rezultat.","No results."),exact=True)).to_be_visible()
+    panel.get_by_role("searchbox",name=word("Caută în ghid","Search the guide")).fill("COP")
+    expect(panel.get_by_text(word("COP, putere și energie","COP, power and energy"),exact=True)).to_be_visible()
+    panel.locator("button[data-page=home]").click()
     expect(panel.get_by_role("heading",name=word("Consum și cheltuieli manuale","Manual consumption and expenses"))).to_have_count(0)
     panel.locator("button[data-page=energy]").click()
     expect(panel.locator(".room-tile")).to_have_count(0)

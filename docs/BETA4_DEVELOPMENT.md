@@ -24,3 +24,9 @@ chart shows observed daily means and sample coverage, including previous
 configuration days explicitly labeled; no historical target reconstruction.
 Detailed 5-minute history remains 8 days. Archive is in JSON export; no
 Recorder backfill yet and no use of long-term aggregates for balancing advice.
+
+## Increment 3 — help center
+Dedicated fifth navigation page, searchable bilingual local tutorials covering
+setup, hydraulics, weather compensation, calibration, history, energy and fuel,
+COP, hybrid systems, defrost, cooling and backup. No external requests for
+tutorial content. Documentation/issue links open only when selected.
