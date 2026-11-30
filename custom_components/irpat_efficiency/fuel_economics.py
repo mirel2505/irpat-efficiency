@@ -48,6 +48,16 @@ def configure_fuel(topology, source_id, *, kind, basis, billing_unit, tariff, fu
     if meter_entity:
         if not isinstance(meter_entity, str) or not meter_entity.startswith("sensor.") or len(meter_entity) <= 7:
             raise ValueError("invalid_entity")
+        if source.get("raw_fuel_meter"):
+            raise ValueError("existing_fuel_meter")
+        used = {b["entity_id"] for b in data.get("telemetry", [])
+                if b["group"] == "sources" and b["role"] in ("electrical_energy", "thermal_energy")}
+        for other in data["sources"]:
+            if other["id"] != source_id:
+                used.update((other.get("raw_fuel_meter", {}).get("entity_id"),
+                             other.get("fuel", {}).get("meter_entity")))
+        if meter_entity in used and meter_entity != source.get("fuel", {}).get("meter_entity"):
+            raise ValueError("shared_meter")
         if meter_unit == billing_unit and meter_kwh_per_unit is None:
             meter_kwh_per_unit = billing_factor
         meter_factor = factor(meter_unit, meter_kwh_per_unit)

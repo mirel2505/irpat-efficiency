@@ -24,3 +24,26 @@ class AccountingMeterTests(unittest.TestCase):
         self.t["sources"][1]["fuel"]={"meter_entity":"sensor.existing"}
         with self.assertRaisesRegex(ValueError,"existing_fuel_meter"):
             configure_raw_meter(self.t,"gas","lpg","sensor.new","L")
+
+
+    def test_reverse_binding_rejected(self):
+        from custom_components.irpat_efficiency.telemetry import set_binding
+        t=configure_raw_meter(self.t,"gas","natural_gas","sensor.gas","kWh")
+        for role in ("electrical_energy","thermal_energy"):
+            with self.assertRaisesRegex(ValueError,"shared_meter"):
+                set_binding(t,"sources","hp",role,"sensor.gas")
+        self.assertEqual(t["telemetry"],[])
+
+    def test_advanced_meter_cannot_hide_raw_meter(self):
+        from custom_components.irpat_efficiency.fuel_economics import configure_fuel
+        t=configure_raw_meter(self.t,"gas","natural_gas","sensor.gas","m3")
+        args=dict(kind="natural_gas",basis="HHV",billing_unit="kWh",tariff=.3,fuel_currency="RON")
+        with self.assertRaisesRegex(ValueError,"existing_fuel_meter"):
+            configure_fuel(t,"gas",**args,meter_entity="sensor.another",meter_unit="kWh")
+        self.assertEqual(configure_fuel(t,"gas",**args)["sources"][1]["raw_fuel_meter"]["entity_id"],"sensor.gas")
+
+    def test_signed_confirmation_revoked(self):
+        from custom_components.irpat_efficiency.source_settings import set_source_settings
+        self.t["sources"][0]["defrost_signed_power_entity"]="sensor.heat"
+        t=set_source_settings(self.t,"hp",power_boundary_confirmed=False)
+        self.assertNotIn("defrost_signed_power_entity",t["sources"][0])

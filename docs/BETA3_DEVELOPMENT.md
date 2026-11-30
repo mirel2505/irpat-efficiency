@@ -84,3 +84,11 @@ refresh and setup; only render the selected section. Four touch-sized buttons,
 no horizontal scrolling for navigation. Prompt when leaving a page containing
 an edited, unsubmitted form. Existing Simple/Expert and heating/cooling
 display toggles remain; none issue hardware commands. UI-only change.
+
+## Pre-release audit, part 1
+Prevent new conflicting fuel/electric/thermal meter assignments in either
+configuration direction, including the older native options flow. A raw fuel
+meter must be removed explicitly before configuring a calibrated fuel meter;
+tariff-only settings remain possible. Revoking power-boundary confirmation
+also revokes the signed defrost power confirmation. Existing records and IDs
+are retained; no migration or hardware service calls.

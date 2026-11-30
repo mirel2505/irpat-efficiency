@@ -45,6 +45,10 @@ def set_binding(topology, group, owner_id, role, entity_id, name=None):
     prefix = 'binary_sensor.' if role in BINARY else 'sensor.'
     if not isinstance(entity_id, str) or not entity_id.startswith(prefix) or len(entity_id) == len(prefix):
         raise ValueError('invalid_entity')
+    if group == 'sources' and role in ('electrical_energy', 'thermal_energy') and (previous or {}).get('entity_id') != entity_id:
+        if any(entity_id in (s.get('raw_fuel_meter', {}).get('entity_id'), s.get('fuel', {}).get('meter_entity'))
+               for s in data['sources']):
+            raise ValueError('shared_meter')
     if name is not None and (not isinstance(name, str) or not name.strip() or len(name.strip()) > 120):
         raise ValueError('invalid_name')
     bindings.append(dict(group=group, owner_id=owner_id, role=role, entity_id=entity_id,

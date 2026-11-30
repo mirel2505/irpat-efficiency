@@ -21,12 +21,12 @@ def configure_raw_meter(topology, source_id, kind, entity_id, unit):
         source.pop("raw_fuel_meter", None)
         return data
     if (kind not in FUEL_UNITS or unit not in FUEL_UNITS[kind]
-            or not isinstance(entity_id, str) or not entity_id.startswith("sensor.")):
+            or not isinstance(entity_id, str) or not entity_id.startswith("sensor.") or len(entity_id) <= 7):
         raise ValueError("invalid_meter")
     if source.get("fuel", {}).get("meter_entity"):
         raise ValueError("existing_fuel_meter")
     used = {b["entity_id"] for b in data.get("telemetry", [])
-            if b["group"] == "sources" and b["role"] == "electrical_energy"}
+            if b["group"] == "sources" and b["role"] in ("electrical_energy", "thermal_energy")}
     for s in data["sources"]:
         used.add(s.get("fuel", {}).get("meter_entity"))
         if s["id"] != source_id:
