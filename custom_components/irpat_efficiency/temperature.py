@@ -44,3 +44,16 @@ def summarize_room(readings, target_c=None, tolerance_c=0.3):
             status = "warm" if deviation > 0 else "cold"
     return {"temperature_c": current, "target_c": target_c, "deviation_c": deviation,
             "status": status, "valid_count": len(values), "configured_count": len(readings)}
+
+
+def calibrated_temperature(raw, offset_c=0):
+    """Apply a declared local correction only to an existing valid reading."""
+    if raw is None or type(offset_c) not in (int,float) or not math.isfinite(offset_c) or not -5 <= offset_c <= 5:
+        return None
+    corrected = raw + offset_c
+    return corrected if -60 <= corrected <= 100 else None
+
+
+def comfort_tolerance(room):
+    value = room.get("comfort_tolerance_c", .3)
+    return value if type(value) in (int,float) and math.isfinite(value) and .1 <= value <= 2 else .3

@@ -1,5 +1,6 @@
 """Validated administrator configuration actions for the graphical setup."""
 from copy import deepcopy
+from math import isfinite
 import hashlib
 import json
 
@@ -161,6 +162,19 @@ def apply_action(hass, topology, action, p):
         for room in list(data["rooms"]):
             if room["id"] in ids:
                 data = edit_item(data, "rooms", room["id"], room["name"], **{mode+"_target_c": p["value"]})
+        return data
+    if action in ("comfort_tolerance", "sensor_offset"):
+        collection, key, lo, hi = (("rooms", "comfort_tolerance_c", .1, 2)
+                                   if action == "comfort_tolerance" else ("bindings", "offset_c", -5, 5))
+        item = next((r for r in data[collection] if r["id"] == p["id"]), None)
+        value = p["value"]
+        if item is None or type(value) not in (float,int) or not isfinite(value) or not lo <= value <= hi:
+            raise TopologyError("invalid_number")
+        default = .3 if action == "comfort_tolerance" else 0
+        if value == default:
+            item.pop(key, None)
+        else:
+            item[key] = value
         return data
     if action == "zone_settings":
         zone = next((z for z in data["zones"] if z["id"] == p["id"]), None)

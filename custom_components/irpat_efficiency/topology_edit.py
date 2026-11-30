@@ -38,5 +38,8 @@ def edit_item(topology, collection, identifier, name, **changes):
     validated, _ = add_item(data, collection, name, **fields)
     replacement = validated[collection].pop()
     replacement['id'] = identifier
-    validated[collection].insert(index, {**old, **replacement})
+    updated = {**old, **replacement}
+    if collection == 'bindings' and old.get('entity_id') != updated.get('entity_id'):
+        updated.pop('offset_c', None)
+    validated[collection].insert(index, updated)
     return validated

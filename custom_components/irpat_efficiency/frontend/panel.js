@@ -1121,12 +1121,13 @@ class IrpatEfficiencyPanel extends HTMLElement {
     const readings=t.rooms.map(r=>entry.room_temperatures?.[r.id]?.[mode]);
     const known=readings.filter(v=>v?.temperature_c!=null&&v.valid_count===v.configured_count);
     const targets=known.filter(v=>v.target_c!=null);
-    const within=targets.filter(v=>Math.abs(v.deviation_c)<=.3+1e-9).length;
+    const within=targets.filter(v=>v.status==="within").length;
     const heading=this.node("div",undefined,"hero-heading");heading.append(this.icon("home"),this.node("h2",this.t("Echilibrul casei","Home comfort")));box.append(heading);
     const stats=this.node("div",undefined,"comfort-grid");
     const metric=(icon,label,value,sub)=>{const e=this.node("div",undefined,"comfort-metric tone-"+icon);const title=this.node("div",undefined,"metric-title");title.append(this.icon(icon),this.node("small",label));e.append(title,this.node("strong",value),this.node("small",sub,"metric-sub"));return e;};
-    const mean=known.length?known.reduce((a,v)=>a+v.temperature_c,0)/known.length:null;
-    stats.append(metric("sensor",this.t("Interior","Inside"),mean==null?"—":mean.toFixed(1)+"°",known.length+"/"+t.rooms.length+" "+this.t("camere","rooms")),metric("target",this.t("În toleranță","On target"),within+"/"+targets.length,this.t("±0,3°C · citiri actuale","±0.3°C · current readings")));
+    const weighted=t.rooms.length>0&&known.length===t.rooms.length&&t.rooms.every(r=>Number.isFinite(r.area_m2)&&r.area_m2>0);
+    const mean=weighted?t.rooms.reduce((a,r,i)=>a+r.area_m2*readings[i].temperature_c,0)/t.rooms.reduce((a,r)=>a+r.area_m2,0):known.length?known.reduce((a,v)=>a+v.temperature_c,0)/known.length:null;
+    stats.append(metric("sensor",this.t("Interior","Inside"),mean==null?"—":mean.toFixed(1)+"°",known.length+"/"+t.rooms.length+" "+this.t("camere","rooms")+" · "+(weighted?this.t("ponderat m²","area weighted"):this.t("medie simplă","equal rooms"))),metric("target",this.t("În toleranță","On target"),within+"/"+targets.length,this.t("Toleranțe individuale · acum","Individual tolerances · now")));
     const out=entry.outdoor?.reading, hist=entry.outdoor?.history?.windows?.["24"];
     stats.append(metric("weather",this.t("Exterior","Outside"),out?.temperature_c==null?"—":out.temperature_c.toFixed(1)+"°",!out?this.t("Alege referința","Select a reference"):out.status==="reported"?out.name:this.t("Citire indisponibilă","Reading unavailable")));
     box.append(stats);
@@ -1545,6 +1546,8 @@ class IrpatEfficiencyPanel extends HTMLElement {
         const heat=this.setupField(f.form,this.t("Temperatură dorită iarna (°C)","Desired winter temperature (°C)"),"number",room.heating_target_c);
         const cool=this.setupField(f.form,this.t("Temperatură dorită vara (°C)","Desired summer temperature (°C)"),"number",room.cooling_target_c);
         f.finish();
+        const cf=this.setupForm(row,this.t("Salvează toleranța","Save tolerance"),()=>this.setupAction("comfort_tolerance",{id:room.id,value:Number(tol.value)}));
+        const tol=this.setupField(cf.form,this.t("Toleranță confort ± °C","Comfort tolerance ± °C"),"number",room.comfort_tolerance_c??.3);tol.min=.1;tol.max=2;tol.step=.1;tol.required=true;cf.form.append(this.node("small",this.t("Pentru afișarea confortului; pragurile algoritmului hidraulic rămân neschimbate.","For comfort display; hydraulic algorithm thresholds remain unchanged."),"muted"));cf.finish();
         if(t.floors.length>1){const mf=this.setupForm(row,this.t("Mută camera","Move room"),()=>this.setupAction("move_room",{id:room.id,floor_id:floor.value}));const floor=this.setupField(mf.form,this.t("Etaj","Floor"),"select",room.floor_id,floorOptions);mf.finish();}
         this.setupRemove(row,"rooms",room.id,room.name);section.append(row);
       }
@@ -1564,6 +1567,9 @@ class IrpatEfficiencyPanel extends HTMLElement {
         for(const binding of bindings){
           const reading=d.room_temperatures[room.id]?.readings?.find(x=>x.entity_id===binding.entity_id);
           row.append(this.node("p",binding.name+" · "+(reading?.temperature_c==null?this.t("Citire indisponibilă","Reading unavailable"):reading.temperature_c.toFixed(1)+" °C")));
+          const cal=this.setupForm(row,this.t("Salvează calibrarea","Save calibration"),()=>this.setupAction("sensor_offset",{id:binding.id,value:Number(offset.value)}));
+          const offset=this.setupField(cal.form,this.t("Corecție locală (°C)","Local correction (°C)"),"number",binding.offset_c??0);offset.min=-5;offset.max=5;offset.step=.1;offset.required=true;
+          cal.form.append(this.node("small",this.t("Citire brută: ","Raw reading: ")+(reading?.raw_temperature_c==null?"—":reading.raw_temperature_c.toFixed(2)+" °C")+" · "+this.t("Nu schimbă senzorul HA; analiza reîncepe după modificare.","Does not change the HA sensor; analysis restarts after change."),"muted"));cal.finish();
           this.setupRemove(row,"bindings",binding.id,binding.name);
         }
         const f=this.setupForm(row,this.t("Asociază senzor","Link sensor"),()=>this.setupAction("bind",{room_id:room.id,entity_id:sel.value}));
@@ -2024,7 +2030,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         else main.append(this.node("p",this.t("Activează Expert pentru profilurile de referință.","Select Expert for reference profiles."),"page-intro"));
       }
     }
-    main.append(this.node("p",this.t("Temperaturile sunt instantanee (media citirilor disponibile), cu toleranță provizorie ±0,3°C. Citirile expirate (peste 2 ore) sau cu timestamp în viitor sunt excluse. Istoricul local eșantionează la 5 minute, păstrează 8 zile și exclude rapoartele HA mai vechi de 2 ore; golurile rămân vizibile. Debitele se înregistrează manual în jurnal; nu sunt citiri live. Nu se transmit comenzi instalației.","Temperatures are snapshots (mean of available readings), with provisional ±0.3°C tolerance. Stale reports (over 2 hours old) and future timestamps are excluded. Local history samples every 5 minutes, retains 8 days and excludes HA reports older than 2 hours; gaps remain visible. Flows are recorded manually in the journal; they are not live readings. No commands are sent to equipment."),"muted"));
+    main.append(this.node("p",this.t("Temperaturile sunt instantanee, cu toleranță de confort individuală (implicit ±0,3°C). Pragurile recomandărilor hidraulice rămân separate. Citirile expirate (peste 2 ore) sau cu timestamp în viitor sunt excluse. Istoricul local eșantionează la 5 minute, păstrează 8 zile și exclude rapoartele HA mai vechi de 2 ore; golurile rămân vizibile. Debitele se înregistrează manual în jurnal; nu sunt citiri live. Nu se transmit comenzi instalației.","Temperatures are snapshots, with individual comfort tolerance (default ±0.3°C). Hydraulic advice thresholds remain separate. Stale reports (over 2 hours old) and future timestamps are excluded. Local history samples every 5 minutes, retains 8 days and excludes HA reports older than 2 hours; gaps remain visible. Flows are recorded manually in the journal; they are not live readings. No commands are sent to equipment."),"muted"));
     main.addEventListener('input',event=>{const form=event.target?.closest?.('form');if(form)form.dataset.unsaved='true';});
     main.addEventListener('submit',event=>{if(event.target?.dataset&&!event.target.dataset.manualLedger)delete event.target.dataset.unsaved;});
     root.append(main);

@@ -38,3 +38,26 @@ class TemperatureTests(unittest.TestCase):
 
     def test_cold(self):
         self.assertEqual(summarize_room([{"entity_id":"sensor.a","temperature_c":21}],22)["status"], "cold")
+
+
+    def test_local_calibration(self):
+        from custom_components.irpat_efficiency.temperature import calibrated_temperature, comfort_tolerance
+        self.assertAlmostEqual(calibrated_temperature(20.1,.4),20.5)
+        self.assertIsNone(calibrated_temperature(None,.4))
+        self.assertIsNone(calibrated_temperature(20,6))
+        self.assertIsNone(calibrated_temperature(20,True))
+        self.assertEqual(comfort_tolerance({}),.3)
+        self.assertEqual(comfort_tolerance({"comfort_tolerance_c":.5}),.5)
+        self.assertEqual(summarize_room([{"entity_id":"sensor.a","temperature_c":21.5}],22,.5)["status"],"within")
+
+    def test_replacement_does_not_inherit_calibration(self):
+        from custom_components.irpat_efficiency.topology import add_item, empty_topology
+        from custom_components.irpat_efficiency.topology_edit import edit_item
+        t,f=add_item(empty_topology(),"floors","Floor")
+        t,r=add_item(t,"rooms","Room",floor_id=f)
+        t,b=add_item(t,"bindings","Sensor",room_id=r,entity_id="sensor.old")
+        t["bindings"][0]["offset_c"]=.5
+        edited=edit_item(t,"bindings",b,"Replacement",entity_id="sensor.new")
+        self.assertNotIn("offset_c",edited["bindings"][0])
+        self.assertEqual(edited["bindings"][0]["id"],b)
+        self.assertEqual(t["bindings"][0]["offset_c"],.5)
