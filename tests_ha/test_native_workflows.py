@@ -113,6 +113,7 @@ async def test_non_admin_cannot_read_or_modify(hass: HomeAssistant, hass_ws_clie
          "manifold_id": "unknown", "readings": {"unknown": 1}, "phase": "observation"},
     ]
     commands.extend([
+        {"type": f"{DOMAIN}/intervention_add", "entry_id": entry.entry_id, "fields":{}},
         {"type": f"{DOMAIN}/local_alerts", "entry_id": entry.entry_id, "revision":"invalid", "previous":False, "enabled":True},
         {"type": f"{DOMAIN}/hybrid_cost", "entry_id": entry.entry_id, "revision": "invalid",
          "heat_pump_id":"x", "fuel_source_id":"y", "fields":{}},
@@ -253,3 +254,23 @@ async def test_local_alerts_opt_in_preserves_topology_revision(hass, hass_ws_cli
     reply=await client.receive_json()
     assert not reply["success"]
     assert entry.options["local_alerts"] is True
+
+
+async def test_intervention_persists_after_reload(hass, hass_ws_client, enable_custom_integrations):
+    entry=MockConfigEntry(domain=DOMAIN,title="Building",data={},options={"topology":empty_topology()})
+    entry.add_to_hass(hass)
+    assert await async_setup_component(hass,DOMAIN,{})
+    await hass.async_block_till_done()
+    client=await hass_ws_client(hass)
+    fields={"name":"Roof retrofit","kind":"roof","start":1000,"end":2000,"note":"Added insulation"}
+    await client.send_json({"id":1,"type":f"{DOMAIN}/intervention_add","entry_id":entry.entry_id,"fields":fields})
+    reply=await client.receive_json()
+    assert reply["success"],reply
+    saved=reply["result"]
+    assert saved["kind"]=="roof"
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    await client.send_json({"id":2,"type":f"{DOMAIN}/overview"})
+    reply=await client.receive_json()
+    assert reply["success"],reply
+    assert reply["result"][0]["building_reports"]["interventions"]==[saved]

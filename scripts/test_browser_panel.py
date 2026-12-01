@@ -85,6 +85,10 @@ MOCK = """({entry, language}) => {
           if(request.action==='delete')entry.manual_energy.records=entry.manual_energy.records.filter(r=>r.id!==request.record_id);
           entry.manual_energy.revision+='-saved';
           return structuredClone(entry.manual_energy);
+        case 'irpat_efficiency/intervention_add':
+          entry.building_reports.interventions ||= [];
+          entry.building_reports.interventions.push({id:'work-1',...request.fields});
+          return entry.building_reports.interventions.at(-1);
         case 'irpat_efficiency/hybrid_cost': return {currency:'RON',hp_per_kwh_heat:.4,fuel_per_kwh_heat:.456,break_even_cop:2.63,lower_cost:'heat_pump'};
         case 'irpat_efficiency/profile_review':
           return {rows:[{position:1,name:'Loop',reference_lmin:1.2,
@@ -218,6 +222,17 @@ def run_case(browser, language, width, dark):
     expect(panel.get_by_text(word("Căldură extrasă: 0.300 kWh","Heat extracted: 0.300 kWh"),exact=True)).to_be_visible()
     expect(panel.get_by_text(word("Recuperare tur: 3.0 min","Supply recovery: 3.0 min"),exact=True)).to_be_visible()
     expect(panel.get_by_role("heading", name=word("Istoric regimuri raportate","Reported mode history"))).to_be_visible()
+    works=panel.locator("details.journal").filter(has=page.locator("summary").filter(has_text=word("Jurnal intervenții clădire","Building intervention journal")))
+    works.locator("summary").click()
+    works.get_by_label(word("Denumire lucrare","Work name"),exact=True).fill("Roof retrofit")
+    works.get_by_label(word("Tip intervenție","Intervention type"),exact=True).select_option("roof")
+    works.get_by_label(word("Începere lucrare","Work started"),exact=True).fill("2026-11-28T08:00")
+    works.get_by_label(word("Finalizare lucrare","Work completed"),exact=True).fill("2026-11-28T16:00")
+    works.get_by_role("button",name=word("Înregistrează intervenția","Record intervention"),exact=True).click()
+    expect(works.locator("summary")).to_contain_text("· 1")
+    works.locator("summary").click()
+    expect(works.get_by_text("Roof retrofit",exact=True)).to_be_visible()
+    assert page.evaluate("window.requests.find(r=>r.type==='irpat_efficiency/intervention_add').fields.kind")=="roof"
     panel.locator("button[data-page=flows]").click()
     profile = panel.locator("details.journal").filter(has=page.locator("summary").filter(has_text="Reference profile"))
     profile.locator("summary").click()
@@ -271,7 +286,7 @@ def run_case(browser, language, width, dark):
     # The manifold itself may scroll horizontally, the document must not.
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "Page has horizontal overflow"
     assert not errors, errors
-    assert set(page.evaluate("window.requests.map(r=>r.type)")) <= {
+    assert set(page.evaluate("window.requests.map(r=>r.type)")) <= {"irpat_efficiency/intervention_add",
         "irpat_efficiency/overview", "irpat_efficiency/journal_append", "irpat_efficiency/manual_energy", "irpat_efficiency/room_chart", "irpat_efficiency/hybrid_cost",
         "irpat_efficiency/profile_review", "irpat_efficiency/export_data",
         "irpat_efficiency/configuration", "irpat_efficiency/configuration_action", "history/history_during_period"}
