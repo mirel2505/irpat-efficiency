@@ -104,3 +104,12 @@ observed electricity and fuel with coverage, current tariff estimates, matched
 partial Q/E, and raw closing-report-date deltas. Manual records listed by entry
 date with original periods and units, not added to meter totals. No persistent
 weekly snapshots, background notifications or historical target reconstruction.
+
+## Increment 12 — isolated interactive demonstration
+A local, clearly marked fictional home with separate rendering and transient
+state, independent of configured entries. Four demo pages for comfort,
+manual flow entry, energy tariff calculation and static diagnostics. Target
+changes affect demo comfort indicators only; no dynamic thermal simulation.
+Demo mode blocks periodic refresh and calls no HA APIs; exiting discards all
+demo edits and resumes live view. Chromium verifies demo interactions and
+zero requests while active. No actual config, journal or meter changes.

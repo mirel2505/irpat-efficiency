@@ -11,6 +11,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     this.displayMode = 'heating';
     this.viewMode = 'simple';
     this.dashboardPage = 'home';
+    this.demo = null;
     this.historyHours = '24';
     this.timer = null;
     this.journalDrafts = new Map();
@@ -51,7 +52,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
   }
 
   async refresh(quiet = false) {
-    if (!this._hass || this.busy || this.journalSaving || this.setup || this.setupBusy || (quiet && (this.hasUnsavedForm() || this.shadowRoot.querySelector('details.journal[open], details.room-detail[open], .help-topic[open], .help-search:focus') || this.shadowRoot.activeElement?.closest?.('.balance-form')))) return;
+    if (this.demo || !this._hass || this.busy || this.journalSaving || this.setup || this.setupBusy || (quiet && (this.hasUnsavedForm() || this.shadowRoot.querySelector('details.journal[open], details.room-detail[open], .help-topic[open], .help-search:focus') || this.shadowRoot.activeElement?.closest?.('.balance-form')))) return;
     this.busy = true;
     if (!quiet) this.render();
     try {
@@ -1999,6 +2000,86 @@ class IrpatEfficiencyPanel extends HTMLElement {
     box.append(links);return box;
   }
 
+  startDemo() {
+    if(this.demo||this.busy||this.setupBusy||this.journalSaving||this.setup||!this.confirmDiscard())return;
+    this.demo={page:"home",rooms:[
+      {name:this.t("Living","Living room"),area:30,temp:21.8,target:22,flow:1.2},
+      {name:this.t("Dormitor","Bedroom"),area:18,temp:20.8,target:22,flow:.9},
+      {name:this.t("Bucătărie","Kitchen"),area:16,temp:22.1,target:22,flow:1.1},
+      {name:this.t("Baie","Bathroom"),area:8,temp:23.1,target:23,flow:.8}
+    ],observations:0};
+    this.render();
+  }
+
+  renderDemo(main) {
+    // Separate local state and renderer: never call the real forms or WS APIs.
+    const demo=this.demo;
+    const banner=this.node("section",undefined,"card demo-banner");
+    banner.setAttribute("role","status");
+    banner.append(this.node("h2",this.t("MOD DEMONSTRATIV","DEMO MODE")),
+      this.node("p",this.t("Toate datele sunt fictive. Modificările sunt temporare și nu afectează Home Assistant, istoricul sau echipamentele reale.","All data are fictional. Changes are temporary and do not affect Home Assistant, history or real equipment.")));
+    const exit=this.node("button",this.t("Ieși din demo","Exit demo"));exit.type="button";
+    exit.addEventListener("click",()=>{this.demo=null;this.render();this.refresh(true);});
+    banner.append(exit);main.append(banner);
+    const nav=this.node("nav",undefined,"dashboard-nav demo-nav");
+    nav.setAttribute("aria-label",this.t("Secțiuni demo","Demo sections"));
+    for(const [key,icon,ro,en] of [["home","home","Acasă","Home"],["flows","loops","Circuite","Circuits"],["energy","energy","Energie","Energy"],["analysis","analysis","Analiză","Analysis"]]){
+      const b=this.node("button");b.type="button";b.dataset.demoPage=key;b.append(this.icon(icon),this.node("span",this.t(ro,en)));
+      if(demo.page===key)b.setAttribute("aria-current","page");
+      b.addEventListener("click",()=>{demo.page=key;this.render();this.shadowRoot.querySelector('button[data-demo-page="'+key+'"]')?.focus();});nav.append(b);
+    }
+    main.append(nav);
+    const box=this.node("section",undefined,"card");
+    main.append(box);
+    const title=(ro,en)=>box.append(this.node("h2",this.t(ro,en)));
+    const metrics=(rows)=>{const grid=this.node("div",undefined,"grid");for(const [label,value] of rows)grid.append(this.card(label,value));box.append(grid);};
+    if(demo.page==="home"){
+      title("Confort demonstrativ","Demo comfort");
+      const mean=demo.rooms.reduce((s,r)=>s+r.temp*r.area,0)/demo.rooms.reduce((s,r)=>s+r.area,0);
+      metrics([[this.t("Interior","Inside"),mean.toFixed(1)+" °C"],[this.t("Exterior","Outside"),"2.0 °C"],
+        [this.t("În toleranță","On target"),demo.rooms.filter(r=>Math.abs(r.temp-r.target)<=.3+1e-9).length+"/"+demo.rooms.length]]);
+      const rooms=this.node("div",undefined,"room-grid");
+      for(const r of demo.rooms){
+        const tile=this.node("article",undefined,"room-tile");const delta=r.temp-r.target;
+        tile.dataset.status=Math.abs(delta)<=.3+1e-9?"within":delta<0?"cold":"warm";
+        const detail=this.node("details",undefined,"room-detail");const head=this.node("summary");
+        const line=this.node("div",undefined,"room");const label=this.node("div",undefined,"label");label.append(this.node("strong",r.name),this.node("small",r.area+" m²"));
+        const reading=this.node("div",undefined,"temperature");reading.append(this.node("strong",r.temp.toFixed(1)+" °C"),this.node("small",this.t("Țintă ","Target ")+r.target.toFixed(1)+" °C"));line.append(this.icon("rooms"),label,reading);head.append(line);detail.append(head);
+        const form=this.node("form",undefined,"balance-form");
+        const target=this.setupField(form,this.t("Țintă demo (°C)","Demo target (°C)"),"number",r.target);target.min=15;target.max=30;target.step=.1;target.required=true;
+        const save=this.node("button",this.t("Aplică în demo","Apply in demo"));save.type="submit";form.append(save);
+        form.addEventListener("submit",e=>{e.preventDefault();const n=Number(target.value);if(Number.isFinite(n)&&n>=15&&n<=30){r.target=n;this.render();}});
+        detail.append(form);tile.append(detail);rooms.append(tile);
+      }
+      box.append(rooms,this.node("p",this.t("Țintele schimbă numai indicatorii demo; temperaturile fictive nu sunt simulate dinamic.","Targets change demo indicators only; fictional temperatures are not dynamically simulated."),"muted"));
+    }else if(demo.page==="flows"){
+      title("Distribuitor demonstrativ","Demo manifold");
+      const loops=this.node("div",undefined,"loops");
+      for(const [i,r] of demo.rooms.entries()){
+        const loop=this.node("div",undefined,"loop");loop.append(this.node("strong",String(i+1)),this.node("div",undefined,"meter"),this.node("div",undefined,"supply"),this.node("div",undefined,"pipe"),this.node("div",undefined,"return"),this.node("small",r.name),this.node("div",r.flow.toFixed(2)+" l/min"));loops.append(loop);
+      }
+      box.append(loops);
+      metrics([[this.t("Debit total manual","Manual total flow"),demo.rooms.reduce((s,r)=>s+r.flow,0).toFixed(2)+" l/min"],[this.t("Observații demo","Demo observations"),String(demo.observations)]]);
+      const form=this.node("form",undefined,"balance-form");
+      const fields=demo.rooms.map(r=>{const f=this.setupField(form,r.name+" (l/min)","number",r.flow);f.min=0;f.max=5;f.step=.05;f.required=true;return f;});
+      const save=this.node("button",this.t("Înregistrează observația demo","Record demo observation"));save.type="submit";form.append(save);box.append(form);
+      form.addEventListener("submit",e=>{e.preventDefault();const vals=fields.map(f=>Number(f.value));if(vals.every(v=>Number.isFinite(v)&&v>=0&&v<=5)){demo.rooms.forEach((r,i)=>r.flow=vals[i]);demo.observations++;this.render();}});
+      box.append(this.node("p",this.t("Exercițiu de introducere a debitelor, fără recomandări fizice sau simulare hidraulică.","Practice entering flows, without physical recommendations or hydraulic simulation."),"muted"));
+    }else if(demo.page==="energy"){
+      title("Energie demonstrativă","Demo energy");
+      metrics([[this.t("Electricitate observată","Observed electricity"),"14.00 kWh"],[this.t("Cost estimat · tarif fictiv 1,20","Estimated cost · fictional tariff 1.20"),"16.80 RON"],[this.t("Raport termic/electric parțial","Partial thermal/electric ratio"),"3.50"],[this.t("Acoperire","Coverage"),"80%"]]);
+      const form=this.node("form",undefined,"balance-form");
+      const tariff=this.setupField(form,this.t("Tarif demo (lei/kWh)","Demo tariff (RON/kWh)"),"number",1.2);tariff.min=0;tariff.max=10;tariff.step=.01;
+      const cost=this.node("p");const calc=()=>{cost.textContent=tariff.value!==""&&Number.isFinite(Number(tariff.value))&&Number(tariff.value)>=0&&Number(tariff.value)<=10?this.t("Estimare pentru 14 kWh: ","Estimate for 14 kWh: ")+(14*Number(tariff.value)).toFixed(2)+" RON":"—";};
+      tariff.addEventListener("input",calc);form.addEventListener("submit",e=>e.preventDefault());form.append(cost);calc();box.append(form);
+      box.append(this.node("p",this.t("Exemplu de cost la tarif constant. Nu reprezintă o factură sau măsurători reale.","Constant-tariff cost example. Not a bill or real measurements."),"muted"));
+    }else{
+      title("Diagnostic demonstrativ","Demo diagnostics");
+      metrics([[this.t("Tur","Supply"),"34 °C"],[this.t("Retur","Return"),"29 °C"],["ΔT","5 °C"],[this.t("Degivrări observate","Observed defrosts"),"3"],[this.t("Recuperare tur","Supply recovery"),"8 min"]]);
+      box.append(this.node("p",this.t("În instalația reală, diagnosticul și recomandările depind de senzori, acoperire și condiții verificate. Valorile de aici nu sunt recomandări.","In the real installation, diagnostics and advice depend on sensors, coverage and verified conditions. These values are not recommendations."),"muted"));
+    }
+  }
+
   dashboardNavigation() {
     const nav=this.node("nav",undefined,"dashboard-nav");
     nav.setAttribute("aria-label",this.t("Secțiuni THERMELYVO","THERMELYVO sections"));
@@ -2125,6 +2206,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       .dashboard-toggles .mode button[aria-pressed=true]{background:color-mix(in srgb,var(--ir-violet) 24%,var(--card-background-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ir-violet) 55%,transparent)}
       .thermal-mode button[aria-pressed=true]:first-child{background:color-mix(in srgb,var(--ir-warm) 22%,var(--card-background-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ir-warm) 50%,transparent)}
       .thermal-mode button[aria-pressed=true]:last-child{background:color-mix(in srgb,var(--ir-cold) 22%,var(--card-background-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ir-cold) 50%,transparent)}
+      .demo-banner{border:2px solid #b7791f}.demo-banner h2{color:var(--primary-text-color);margin:0}.demo-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}
       .dashboard-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:6px 0 9px;padding:3px;border:1px solid var(--ir-edge);border-radius:11px;background:var(--card-background-color)}
       .dashboard-nav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;min-height:48px;min-width:0;padding:4px 2px;font-size:.78rem;line-height:1.15;background:transparent;color:var(--secondary-text-color);overflow-wrap:anywhere}
       .dashboard-nav .line-icon{width:19px;height:19px;color:inherit}
@@ -2168,9 +2250,11 @@ class IrpatEfficiencyPanel extends HTMLElement {
     refresh.addEventListener("click",()=>{if(this.confirmDiscard())this.refresh();});
     header.append(refresh);
     main.append(header);
+    if(this.demo){refresh.hidden=true;this.renderDemo(main);root.append(main);return;}
     if(this.setup){refresh.disabled=true;this.renderSetup(main);root.append(main);return;}
     if(this.setupError)main.append(this.node("p",this.setupError,"status-warm"));
     const controls=this.node("div",undefined,"dashboard-controls");main.append(controls);
+    const demoButton=this.node("button",this.t("Explorează demo","Explore demo"));demoButton.type="button";demoButton.disabled=this.busy||this.setupBusy||this.journalSaving;demoButton.addEventListener("click",()=>this.startDemo());controls.append(demoButton);
     if(!this.entries.length){
       const link=this.node("a",this.t("Adaugă integrarea","Add integration"),"action");link.href="/config/integrations";main.append(link);
     }
