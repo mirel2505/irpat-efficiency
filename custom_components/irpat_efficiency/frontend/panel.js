@@ -1149,6 +1149,15 @@ class IrpatEfficiencyPanel extends HTMLElement {
       });
     };
     const seconds=i=>new Date(i.value).getTime()/1000;
+    const interventions=data.interventions||[];
+    const categories={wall:this.t("Izolație pereți","Wall insulation"),roof:this.t("Izolație tavan/acoperiș","Roof insulation"),floor:this.t("Izolație pardoseală","Floor insulation"),windows:this.t("Ferestre","Windows"),airtightness:this.t("Etanșare","Airtightness"),heating:this.t("Modificare încălzire","Heating change"),other:this.t("Altele","Other")};
+    const works=this.node("details",undefined,"journal");works.append(this.node("summary",this.t("Jurnal intervenții clădire","Building intervention journal")+" · "+interventions.length));
+    for(const i of interventions.slice().reverse()){const row=this.node("div",undefined,"journal-record");row.append(this.node("strong",i.name),this.node("small",(categories[i.kind]||i.kind)+" · "+when(i.start)+" — "+when(i.end)));if(i.note)row.append(this.node("p",i.note));works.append(row);}
+    const wf=this.node("form"),wn=input(wf,this.t("Denumire lucrare","Work name"),"text");
+    const wk=this.setupField(wf,this.t("Tip intervenție","Intervention type"),"select","wall",Object.entries(categories));
+    const ws=input(wf,this.t("Începere lucrare","Work started"),"datetime-local"),we=input(wf,this.t("Finalizare lucrare","Work completed"),"datetime-local");ws.step=60;we.step=60;
+    const wnote=notes(wf);submit(wf,this.t("Înregistrează intervenția","Record intervention"),()=>({type:"irpat_efficiency/intervention_add",fields:{name:wn.value,kind:wk.value,start:seconds(ws),end:seconds(we),note:wnote.value}}));
+    works.append(wf,this.node("p",this.t("Înregistrează lucrarea după finalizare; pentru comparație alege perioade complet înainte și după lucrări. Jurnalul nu schimbă automat izolația configurată.","Record completed work; select periods wholly before and after the work. The journal does not automatically change configured insulation."),"muted"));box.append(works);
     box.append(this.node("p",this.t("Perioade de 24 h–7 zile, cu date complete. Datele și orele sunt în fusul orar al browserului. Energia termică netă se introduce manual dintr-o măsurare verificată, inclusiv pierderile la degivrare; nu utiliza raportul Q/E parțial. Limita de măsurare trebuie să fie aceeași înainte și după.","Periods of 24 h–7 days with complete data. Dates and times use the browser time zone. Enter reviewed measured net heat manually, including defrost losses; do not use partial Q/E. Use the same measurement boundary before and after."),"muted"));
     for(const o of observations.slice().reverse()){
       const row=this.node("div",undefined,"journal-record");
@@ -1186,11 +1195,13 @@ class IrpatEfficiencyPanel extends HTMLElement {
       };
       const before=select(this.t("Înainte","Before")),after=select(this.t("După","After"));
       const date=input(form,this.t("Moment intervenție","Intervention time"),"datetime-local");date.step="60";
+      const work=this.setupField(form,this.t("Lucrare din jurnal (opțional)","Logged work (optional)"),"select","",[["",this.t("Dată manuală","Manual date")],...interventions.map(i=>[i.id,i.name+" · "+when(i.end)])]);
+      work.addEventListener("change",()=>{date.disabled=Boolean(work.value);date.required=!work.value;});
       const note=notes(form);
       const comparable=check(form,this.t("Am verificat confortul, ventilația, aporturile, ocuparea și stocarea termică; perioadele sunt comparabile.","I reviewed comfort, ventilation, gains, occupancy and thermal storage; periods are comparable."));
       submit(form,this.t("Salvează comparația","Save comparison"),()=>({
         type:"irpat_efficiency/report_compare",name:name.value,before_id:before.value,after_id:after.value,
-        intervention_at:seconds(date),comparable:comparable.checked,note:note.value
+        intervention_at:work.value?interventions.find(i=>i.id===work.value).end:seconds(date),...(work.value?{intervention_id:work.value}:{}),comparable:comparable.checked,note:note.value
       }));
       detail.append(form);box.append(detail);
     }
@@ -1201,6 +1212,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         this.node("small",format(r.before.apparent_w_per_k)+" → "+format(r.after.apparent_w_per_k)+" W/K"),
         this.node("strong",this.t("Variație normalizată observată: ","Observed normalized change: ")+format(r.normalized_change_pct)+"%"),
         this.node("small",this.t("Nu dovedește o economie cauzată de intervenție.","Does not prove savings caused by the intervention.")));
+      if(r.intervention)row.append(this.node("small",this.t("Lucrare înregistrată: ","Logged work: ")+r.intervention.name));
       if(r.note)row.append(this.node("p",r.note));box.append(row);
     }
     return box;

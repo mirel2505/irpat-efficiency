@@ -307,6 +307,7 @@ async def ws_report_capture(hass, connection, msg):
     vol.Required("before_id"): str,
     vol.Required("after_id"): str,
     vol.Required("intervention_at"): vol.Any(int, float),
+    vol.Optional("intervention_id"): str,
     vol.Required("comparable"): bool,
     vol.Optional("note", default=""): vol.All(str, vol.Length(max=2000)),
 })
@@ -322,7 +323,8 @@ async def ws_report_compare(hass, connection, msg):
     try:
         result = await reports.async_compare(
             msg["before_id"], msg["after_id"], name=msg["name"],
-            intervention_at=msg["intervention_at"], comparable=msg["comparable"], note=msg["note"])
+            intervention_at=msg["intervention_at"], comparable=msg["comparable"], note=msg["note"],
+            intervention_id=msg.get("intervention_id"))
     except ValueError as exc:
         connection.send_error(msg["id"], "invalid_comparison", str(exc))
         return
@@ -660,6 +662,32 @@ async def ws_local_alerts(hass, connection, msg):
         connection.send_result(msg["id"], {"enabled": entry.options.get("local_alerts") is True})
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/intervention_add",
+    vol.Required("entry_id"): str,
+    vol.Required("fields"): dict,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_intervention_add(hass, connection, msg):
+    runtime = hass.data.get(DOMAIN, {})
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    reports = runtime.get("report_stores", {}).get(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or reports is None or entry.entry_id not in runtime.get("active_entries", set()):
+        connection.send_error(msg["id"], "not_found", "No active report store")
+        return
+    try:
+        result = await reports.async_add_intervention(msg["fields"], dt_util.utcnow().timestamp())
+    except (ValueError,TypeError,KeyError) as exc:
+        connection.send_error(msg["id"], "invalid_intervention", str(exc))
+        return
+    except Exception:
+        _LOGGER.exception("Could not save intervention")
+        connection.send_error(msg["id"], "save_failed", "Intervention save failed")
+        return
+    connection.send_result(msg["id"], result)
+
+
 async def async_register(hass):
     """Register the API and static asset once per HA runtime."""
     runtime = hass.data[DOMAIN]
@@ -688,6 +716,7 @@ async def async_register(hass):
         websocket_api.async_register_command(hass, ws_local_alerts)
         websocket_api.async_register_command(hass, ws_report_capture)
         websocket_api.async_register_command(hass, ws_report_compare)
+        websocket_api.async_register_command(hass, ws_intervention_add)
         websocket_api.async_register_command(hass, ws_export_data)
         runtime["api_registered"] = True
     if not runtime.get("panel_registered"):

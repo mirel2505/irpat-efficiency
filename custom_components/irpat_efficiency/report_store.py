@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from .building_report import snapshot, compare
 from .manual_energy import mutate, revision
+from .building_interventions import make_intervention, linked_intervention
 
 
 def _label(value, limit=120):
@@ -29,6 +30,8 @@ class ReportStore:
             self.data = deepcopy(saved)
             if not isinstance(self.data.get('manual_energy', []), list):
                 raise ValueError('invalid_manual_energy_store')
+            if not isinstance(self.data.get('interventions', []), list):
+                raise ValueError('invalid_intervention_store')
 
     def overview(self):
         return deepcopy(self.data)
@@ -50,7 +53,7 @@ class ReportStore:
             return deepcopy(item)
 
     async def async_compare(self, before_id, after_id, *, name, intervention_at,
-                            comparable=False, note=''):
+                            comparable=False, note='', intervention_id=None):
         async with self.lock:
             if self.closed:
                 raise ValueError('store_closed')
@@ -60,13 +63,34 @@ class ReportStore:
             before, after = items[before_id], items[after_id]
             if before['measurement_signature'] != after['measurement_signature']:
                 raise ValueError('incompatible_measurements')
+            intervention = linked_intervention(self.data.get('interventions', []), intervention_id, before, after) if intervention_id is not None else None
+            if intervention is not None:
+                intervention_at = intervention['end']
             result = compare(before, after, intervention_at=intervention_at, comparable=comparable)
+            if intervention is not None:
+                result['intervention'] = deepcopy(intervention)
             result.update(id=uuid4().hex, name=_label(name), note=_label(note, 2000) if note else '')
             data = deepcopy(self.data)
             data['reports'].append(result)
             await self.store.async_save(deepcopy(data))
             self.data = data
             return deepcopy(result)
+
+    async def async_add_intervention(self, fields, now):
+        async with self.lock:
+            if self.closed:
+                raise ValueError("store_closed")
+            rows = self.data.get("interventions", [])
+            if len(rows) >= 1000:
+                raise ValueError("intervention_limit")
+            row = make_intervention(fields, now)
+            if any({k:v for k,v in x.items() if k!="id"} == {k:v for k,v in row.items() if k!="id"} for x in rows):
+                raise ValueError("duplicate_intervention")
+            data = deepcopy(self.data)
+            data["interventions"] = [*rows,row]
+            await self.store.async_save(deepcopy(data))
+            self.data = data
+            return deepcopy(row)
 
     def manual_energy(self):
         rows = deepcopy(self.data.get("manual_energy", []))

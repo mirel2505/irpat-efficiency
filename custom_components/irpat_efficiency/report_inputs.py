@@ -44,6 +44,9 @@ def prepare_capture(topology, series, start, end, *, now, configuration_since):
     method = 'area_weighted' if weighted else 'equal_room_weight'
     identity = {'rooms': ids, 'bindings': {i: sorted(bindings[i]) for i in ids},
                 'outdoor': outdoor_id, 'weights': weights, 'method': method}
+    offsets = {b['entity_id']: b['offset_c'] for b in topology.get('bindings', []) if b.get('offset_c', 0) != 0}
+    if offsets:
+        identity['offsets_c'] = offsets
     signature = hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
     return {'indoor': indoor, 'outdoor': outdoor, 'room_ids': ids,
             'measurement_signature': signature, 'weighting_method': method}

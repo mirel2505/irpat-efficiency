@@ -86,3 +86,40 @@ class ReportStoreTests(unittest.IsolatedAsyncioTestCase):
         await self.store.async_close()
         with self.assertRaisesRegex(ValueError, 'store_closed'):
             await self.capture()
+
+
+    async def test_linked_intervention_and_atomic_save(self):
+        a=await self.capture()
+        b=await self.capture(172800,36)
+        fields={"name":"Roof insulation","kind":"roof","start":90000,"end":160000,"note":"15 cm"}
+        self.disk.fail=True
+        with self.assertRaises(OSError):
+            await self.store.async_add_intervention(fields,259200)
+        self.assertNotIn("interventions",self.store.overview())
+        self.disk.fail=False
+        work=await self.store.async_add_intervention(fields,259200)
+        with self.assertRaisesRegex(ValueError,"duplicate_intervention"):
+            await self.store.async_add_intervention(fields,259200)
+        self.store=ReportStore(self.disk)
+        await self.store.async_load()
+        r=await self.store.async_compare(a["id"],b["id"],name="Roof",intervention_at=0,
+                                         intervention_id=work["id"],comparable=True)
+        self.assertEqual(r["intervention"],work)
+        self.assertEqual(r["intervention_at"],160000)
+        self.assertAlmostEqual(r["normalized_change_pct"],-25)
+        await self.store.async_add_intervention(dict(fields,name="Windows",kind="windows"),259200)
+        with self.assertRaisesRegex(ValueError,"other_intervention"):
+            await self.store.async_compare(a["id"],b["id"],name="Roof",intervention_at=0,
+                                           intervention_id=work["id"],comparable=True)
+
+    async def test_intervention_overlap_and_invalid(self):
+        a=await self.capture()
+        b=await self.capture(86400)
+        fields={"name":"Roof","kind":"roof","start":80000,"end":90000,"note":""}
+        for change in ({"end":200000},{"start":100000},{"kind":"bad"},{"start":True}):
+            with self.assertRaises(ValueError):
+                await self.store.async_add_intervention(dict(fields,**change),172800)
+        work=await self.store.async_add_intervention(fields,172800)
+        with self.assertRaisesRegex(ValueError,"overlapping_intervention"):
+            await self.store.async_compare(a["id"],b["id"],name="Roof",intervention_at=0,
+                                           intervention_id=work["id"],comparable=True)

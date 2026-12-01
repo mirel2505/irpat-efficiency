@@ -38,6 +38,7 @@ def capture(entry_id, name, topology, runtime, now):
         'adjustment_reviews': getattr(get('journals'), 'reviews', []),
         'observations': reports['observations'], 'comparisons': reports['reports'],
         'manual_energy': reports.get('manual_energy', []),
+        'interventions': reports.get('interventions', []),
         'defrost': defrost.committed, 'modes': modes.committed,
         'storage_status': {'temperature_save_failed': history.save_failed,
                            'energy_save_failed': energy.save_failed,

@@ -71,3 +71,14 @@ Optional room margin 2–5°C (default 2°C), applied to synchronized measured
 surface and supply-water proxy assessments. UI displays the configured
 margin. No reduction below the existing conservative default; no declaration
 of safe cooling, no automatic actuator or cooling-curve commands.
+
+## Increment 9 — intervention journal and linked comparisons
+Completed building works with actual start/end, category, name and notes are
+stored transactionally in the existing report store, retained across reload,
+included in JSON export. Explicitly linking a work to a comparison requires
+both periods outside the work interval and excludes other logged interventions
+inside the observation span. The existing manual-date comparison remains
+available for legacy reports. The weather-normalized net-heat metric is
+observational, not causal savings. Measurement signatures now include nonzero
+sensor offsets; zero offsets preserve legacy signature compatibility. No
+automatic changes to building metadata, no retrospective measurements.

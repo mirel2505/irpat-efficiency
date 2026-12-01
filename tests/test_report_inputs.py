@@ -63,3 +63,11 @@ class CaptureTests(unittest.TestCase):
         self.series['__outdoor__']['300']=float('nan')
         with self.assertRaisesRegex(ValueError,'incomplete_temperature_history'):
             self.prepare()
+
+
+    def test_calibration_changes_measurement_signature(self):
+        original=self.prepare()["measurement_signature"]
+        self.t["bindings"][0]["offset_c"]=0
+        self.assertEqual(self.prepare()["measurement_signature"],original)
+        self.t["bindings"][0]["offset_c"]=.5
+        self.assertNotEqual(self.prepare()["measurement_signature"],original)
