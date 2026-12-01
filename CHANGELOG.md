@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.0-beta.4 — Comfort, reporting and guided optimization (2026-12-01)
+
+Experimental pre-release; not a stable or certified commissioning tool.
+
+### New in Beta 4
+- Individual room comfort tolerances, local temperature sensor calibration and area-weighted comfort preview with complete room areas/readings.
+- Daily temperature archive retained for 365 completed UTC days; 30/365-day charts, observed coverage, separate CSV export. Existing detailed history retains eight days.
+- On-demand read-only HA Recorder history for configured room sensors, bounded to seven days; raw observations, no persistent backfill or retrospective calibration.
+- Searchable bilingual help, isolated interactive fictional demo, and optional native HA informational notifications (off by default).
+- Observed energy and power normalized by currently mapped room area; optional building and insulation description; dated intervention journal and compatible before/after comparisons.
+- Room-specific condensation warning margin (2–5°C); physical protection remains independent.
+- Versioned configuration snapshot and reviewed same-installation settings restore. No structural migration, sensor rewiring, or history restoration.
+- Rolling report of the seven completed local calendar dates: comfort, coverage, separate electricity/fuel and manual entries, current tariff estimates, partial matched energy ratio.
+- Conservative 48-hour heating advice: minimum 90% common samples in every six-hour block, comparable outdoor profiles, persistent absolute and relative error, no significant reversal. Shared gate also applies in Expert curve review. Existing 48-hour settling, prior-effect safeguards, quantitative trial limits and manual review remain.
+
+### Update / Actualizare
+Make a current full Home Assistant backup, update the existing HACS integration to `0.1.0-beta.4`, restart Home Assistant, and reopen the sidebar. Do not remove the integration or reset configuration. Keep a compatible backup for rollback: older code may overwrite new archive, intervention or other store fields. Domain and existing storage identities remain unchanged.
+
+RO: Fă un backup complet, actualizează integrarea existentă prin HACS, repornește Home Assistant și verifică datele păstrate. Nu șterge integrarea și nu reseta configurarea.
+
+### Validation and limitations
+The pre-release audit baseline [22993f4](https://github.com/mirel2505/irpat-efficiency/commit/22993f4d5941f52beb812ce0f9ef3465382f2315) passed 459 unit tests, 17 static UI contracts, Chromium and isolated HA Core compatibility workflows, including a seeded Beta 3 temperature store and reload. Publication requires all three workflows on the exact release commit. Live HAOS update/rollback, long-term resource use and field validation remain open. No guaranteed savings, certified balance, physical equipment control, full Recorder import, structural restore, dynamic thermal simulation or cooling-curve optimization. Weekly reports are generated on demand, not automatically delivered. See [technical notes](docs/BETA4_DEVELOPMENT.md).
+
 ## 0.1.0-beta.3 — Energy, hybrid analytics and compact dashboard (2026-11-30)
 
 Experimental pre-release; not a stable or certified commissioning tool.

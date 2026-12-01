@@ -14,7 +14,7 @@ Mai puțină complexitate. Mai multă eficiență.
 
 THERMELYVO este o integrare locală pentru Home Assistant, dedicată monitorizării, analizei și optimizării instalațiilor de încălzire și răcire cu agent termic.
 
-<p align="center"><a href="images/dashboard.jpg"><img src="images/dashboard.jpg" alt="Panoul THERMELYVO" width="900"></a><br><sub>Captură dintr-o versiune anterioară, cu date demonstrative și configurare parțială. Beta 3 reorganizează panoul.</sub></p>
+<p align="center"><a href="images/dashboard.jpg"><img src="images/dashboard.jpg" alt="Panoul THERMELYVO" width="900"></a><br><sub>Captură dintr-o versiune anterioară, cu date demonstrative și configurare parțială. Beta 4 include cinci secțiuni și un mod demonstrativ separat.</sub></p>
 
 ## Ce face
 
@@ -24,10 +24,12 @@ THERMELYVO este o integrare locală pentru Home Assistant, dedicată monitoriză
 - Calculează propuneri de probă în l/min numai când există suficiente reglaje comparabile, citiri recente și limite verificate. Sursele alternative necesită senzori independenți de regim și debit; funcționarea simultană nu este eligibilă.
 - Recomandă analiza curbei meteo numai după echilibrarea relativă a încăperilor alimentate de aceeași sursă și confirmarea unei abateri termice generale.
 - Monitorizează turul, returul, puterea termică, energia, COP-ul și degivrările când există măsurători adecvate.
-- Oferă un configurator grafic și patru secțiuni compacte: Acasă, Circuite, Energie și Analiză, cu mod simplu/expert.
+- Oferă un configurator grafic și cinci secțiuni compacte: Acasă, Circuite, Energie, Analiză și Ajutor, cu mod simplu/expert.
 - Grafice pe camere, istoric electric pe 14 zile, evidență manuală electricitate/gaz/GPL și contoare HA opționale, inclusiv sisteme hibride.
 - Calculator orientativ al costului termic, căldură extrasă la degivrare și recuperare observată a turului, numai cu măsurători adecvate.
-- [Limitări și detalii Beta 3](BETA3_DEVELOPMENT.md).
+- Calibrare senzori, toleranțe individuale, arhivă temperaturi 30/365 zile, consultare Recorder, raport săptămânal, notificări locale opționale, date despre izolație, jurnal intervenții și export/restaurare setări compatibile.
+- Recomandări filtrate după persistența abaterilor în intervale de șase ore; ajutor cu căutare și demo separat, fără efect asupra instalației.
+- [Limitări și detalii Beta 4](BETA4_DEVELOPMENT.md). [Detalii Beta 3](BETA3_DEVELOPMENT.md).
 
 <table><tr><td width="50%"><a href="images/expert.jpg"><img src="images/expert.jpg" alt="Modul Expert"></a></td><td width="50%"><a href="images/setup.jpg"><img src="images/setup.jpg" alt="Configurare ghidată"></a></td></tr><tr><td align="center"><b>Analiză Expert</b></td><td align="center"><b>Configurare ghidată</b></td></tr></table>
 
@@ -41,11 +43,11 @@ Meteoreglare, echilibrare hidraulică și echilibrare termică. Preferăm instal
 
 Integrarea oferă recomandări consultative, nu comandă echipamentele și nu garantează economii. Este necesară protecție independentă împotriva condensului în răcire.
 
-## Instalare Beta 3
+## Instalare Beta 4
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirel2505&repository=irpat-efficiency&category=integration)
 
-Adaugă repository-ul ca integrare personalizată în HACS, selectează versiunea pre-release `0.1.0-beta.3` (activează afișarea versiunilor beta dacă este necesar), repornește Home Assistant dacă este necesar și caută **THERMELYVO** în Devices & services. Deschide panoul din meniul lateral pentru configurare.
+Adaugă repository-ul ca integrare personalizată în HACS, selectează versiunea pre-release `0.1.0-beta.4` (activează afișarea versiunilor beta dacă este necesar), repornește Home Assistant dacă este necesar și caută **THERMELYVO** în Devices & services. Deschide panoul din meniul lateral pentru configurare.
 
 Fă un backup înainte de actualizare. Domeniul tehnic vechi este păstrat pentru compatibilitate. Proiectul este în dezvoltare, fără versiune stabilă.
 

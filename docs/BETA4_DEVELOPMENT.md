@@ -1,6 +1,6 @@
 # Beta 4 development
 
-Development branch only; Beta 3 remains released.
+Technical record of Beta 4 development; publication is gated by CI on the exact main release commit.
 
 ## Increment 1 — local comfort calibration
 Per-temperature-binding Celsius correction (-5 to +5, default 0), applied after

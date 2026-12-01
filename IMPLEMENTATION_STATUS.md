@@ -2,6 +2,12 @@
 
 2026-11-27. This document describes the implemented development build, not a certified installation or a complete implementation of SPECIFICATION.md. The earlier percentages in ROADMAP.md are subjective estimates for the initial usable build, not measured percentages of the full specification or test completion.
 
+## Beta 4 increment (2026-12-01)
+
+Audit baseline [22993f4](https://github.com/mirel2505/irpat-efficiency/commit/22993f4d5941f52beb812ce0f9ef3465382f2315) passed [459 unit tests, 17 static UI contracts and package checks](https://github.com/mirel2505/irpat-efficiency/actions/runs/46585627988), [Core compatibility and seeded Beta 3 history migration](https://github.com/mirel2505/irpat-efficiency/actions/runs/46585627916), and [Chromium](https://github.com/mirel2505/irpat-efficiency/actions/runs/46585627861). Exact release commit must separately pass all three workflows.
+
+Implemented: room tolerances and calibration, 365-day daily archive, read-only Recorder viewing, per-area metrics, searchable help, local alerts, building details and interventions, condensation margin, restricted reviewed settings restore, rolling weekly report, isolated demo and six-hour persistence gates. See [Beta 4 technical notes](docs/BETA4_DEVELOPMENT.md). Remaining: field validation, live HAOS upgrade/rollback, performance at scale, persistent Recorder import, full structural migration, optional periodic report delivery, cooling curve and catalog submission. These are not claims of complete specification delivery.
+
 ## Beta 3 increment (2026-11-30)
 
 Pre-release audit baseline [3bda70f](https://github.com/mirel2505/irpat-efficiency/commit/3bda70f7fa1c14129bce7d22f22a47d6f5abb67a): [425 tests and package checks](https://github.com/mirel2505/irpat-efficiency/actions/runs/46466712103), [Core compatibility](https://github.com/mirel2505/irpat-efficiency/actions/runs/46466711823), [Chromium](https://github.com/mirel2505/irpat-efficiency/actions/runs/46466711846) all passed. Exact release commit must separately pass all three workflows.
