@@ -134,3 +134,11 @@ the Expert reviewed curve workflow cannot bypass the Home page restriction.
 Retain distinct status for insufficient data, weather and common persistence.
 Local eligibility notifications recognize the new waiting statuses. Added
 regression tests for both missing blocks and reversal in the Expert workflow.
+
+## Pre-release audit — export and legacy archive migration
+Daily temperature summaries and intervention records have independent CSV
+exports in addition to JSON. Daily CSV includes UTC date, mean/min/max,
+observed/expected counts, coverage and configuration hash. Same size limit
+and formula escaping as existing exports. Native Core regression seeds a
+Beta 3 version-1 temperature store, archives a completed day, reloads the
+entry, and verifies the 30-day chart without resetting original readings.

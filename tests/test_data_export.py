@@ -88,3 +88,14 @@ class ExportTests(unittest.TestCase):
         self.snapshot['observations'][0]['thermal_kwh'] = float('nan')
         with self.assertRaises(ValueError):
             serialize(self.snapshot, 'json')
+
+
+    def test_daily_temperature_and_intervention_csv(self):
+        self.snapshot['daily_temperature_archive']={'r':{'0':{'mean_c':21.5,'min_c':20,'max_c':23,
+            'count':144,'expected':288,'configuration_hash':'a'}}}
+        self.snapshot['interventions']=[{'id':'work','name':'=unsafe','kind':'roof','start':100,'end':200,'note':'15 cm'}]
+        row=self.rows('daily_temperatures')[0]
+        self.assertEqual(row['date_utc'],'1970-01-01')
+        self.assertEqual(row['coverage'],'0.5')
+        self.assertEqual(row['mean_c'],'21.5')
+        self.assertEqual(self.rows('interventions')[0]['name'],"'=unsafe")

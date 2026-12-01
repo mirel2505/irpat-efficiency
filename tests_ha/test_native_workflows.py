@@ -327,3 +327,42 @@ async def test_weekly_report_no_data_is_not_zero(hass,hass_ws_client,enable_cust
     assert result["rooms"][r]["within_observed"] is None
     assert result["electricity"]=={}
     assert result["manual_records"]==[]
+
+
+async def test_beta3_temperature_store_archives_completed_days_without_reset(hass,hass_ws_client,enable_custom_integrations):
+    from homeassistant.helpers.storage import Store
+    from homeassistant.util import dt as dt_util
+    from custom_components.irpat_efficiency.storage_identity import storage_key
+    from custom_components.irpat_efficiency.history_store import RoomHistory
+    from custom_components.irpat_efficiency.dashboard_config import revision
+    t,f=add_item(empty_topology(),"floors","Ground")
+    t,r=add_item(t,"rooms","Room",floor_id=f,heating_target_c=22)
+    entry=MockConfigEntry(domain=DOMAIN,title="Beta 3 history",data={},options={"topology":t})
+    entry.add_to_hass(hass)
+    now=dt_util.utcnow()
+    day=int(now.timestamp())//86400*86400-86400
+    original={r:{str(day):21.0,str(day+300):22.0}}
+    store=Store(hass,1,storage_key(entry,"history"))
+    await store.async_save({"rooms":original,"configuration_hash":RoomHistory.fingerprint(t),"configuration_since":day})
+    assert await async_setup_component(hass,DOMAIN,{})
+    await hass.async_block_till_done()
+    runtime=hass.data[DOMAIN]
+    h=runtime["histories"][entry.entry_id]
+    assert h.data==original
+    assert h.daily_archive=={}
+    await h.async_sample(now)
+    assert h.daily_archive[r][str(day)]["mean_c"]==21.5
+    assert h.daily_archive[r][str(day)]["count"]==2
+    assert h.data==original
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    restored=runtime["histories"][entry.entry_id]
+    assert restored.data==original
+    assert restored.daily_archive[r][str(day)]["count"]==2
+    assert entry.options["topology"]==t
+    client=await hass_ws_client(hass)
+    await client.send_json({"id":1,"type":f"{DOMAIN}/room_chart","entry_id":entry.entry_id,
+                            "revision":revision(entry),"room_id":r,"hours":720,"mode":"heating"})
+    reply=await client.receive_json()
+    assert reply["success"],reply
+    assert reply["result"]["points"][-1]==[day,21.5,None]

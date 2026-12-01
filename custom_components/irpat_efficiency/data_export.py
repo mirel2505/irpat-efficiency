@@ -9,7 +9,7 @@ from .hybrid_evidence import PREFIX
 EXPORT_VERSION = 1
 MAX_BYTES = 4 * 1024 * 1024
 CSV_SECTIONS = ('temperatures', 'energy', 'hydraulics', 'profiles', 'observations',
-                'comparisons', 'defrost', 'modes', 'fuel', 'manual_energy')
+                'comparisons', 'defrost', 'modes', 'fuel', 'manual_energy', 'daily_temperatures', 'interventions')
 
 
 def capture(entry_id, name, topology, runtime, now):
@@ -74,6 +74,11 @@ def _rows(snapshot, section):
                 yield {'room_id': rid, 'timestamp_utc': datetime.fromtimestamp(int(stamp), timezone.utc).isoformat(),
                        'temperature_c': value, 'current_configuration': bool(h['matches_current_configuration'] and
                            since is not None and int(stamp) >= since)}
+    elif section == 'daily_temperatures':
+        for rid, days in snapshot.get('daily_temperature_archive', {}).items():
+            for stamp, row in sorted(days.items(), key=lambda item: int(item[0])):
+                yield {'room_id': rid, 'date_utc': datetime.fromtimestamp(int(stamp), timezone.utc).date().isoformat(),
+                       **row, 'coverage': row['count']/row['expected'] if row['expected'] else None}
     elif section == 'energy':
         for sid, segments in snapshot['energy_history'].items():
             for i, seg in enumerate(segments):

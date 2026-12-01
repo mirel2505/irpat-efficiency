@@ -1172,7 +1172,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       ["energy","Energie CSV","Energy CSV"],["fuel","Combustibil CSV","Fuel CSV"],["hydraulics","Debite CSV","Hydraulics CSV"],
       ["profiles","Profiluri CSV","Profiles CSV"],["observations","Observații CSV","Observations CSV"],
       ["comparisons","Comparații CSV","Comparisons CSV"],["manual_energy","Consum manual CSV","Manual consumption CSV"],["defrost","Degivrări CSV","Defrost CSV"],
-      ["modes","Regimuri CSV","Modes CSV"]
+      ["modes","Regimuri CSV","Modes CSV"],["daily_temperatures","Temperaturi zilnice CSV","Daily temperatures CSV"],["interventions","Intervenții CSV","Building interventions CSV"]
     ])select.append(new Option(this.t(ro,en),value));
     const label=this.node("label",this.t("Format și categorie","Format and category"));label.append(select);
     const button=this.node("button",this.t("Pregătește exportul","Prepare export"));button.type="button";
