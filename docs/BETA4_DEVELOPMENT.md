@@ -113,3 +113,17 @@ changes affect demo comfort indicators only; no dynamic thermal simulation.
 Demo mode blocks periodic refresh and calls no HA APIs; exiting discards all
 demo edits and resumes live view. Chromium verifies demo interactions and
 zero requests while active. No actual config, journal or meter changes.
+
+## Increment 13 — stronger persistence and weather gates
+Directional heating advice still requires the existing 48-hour, topology,
+weather, manual review and prior-adjustment gates. Added synchronized six-hour
+blocks with at least 90% common samples in every block; corresponding blocks
+on successive days must have outdoor means within 2°C. Local suggestions need
+both absolute and relative same-direction mean error >0.3°C in at least three
+of four blocks on each day, with no opposite absolute/relative error >0.3°C.
+Daily mean within tolerance no longer implies hold if any block exceeds it.
+Common supply review additionally requires a persistent common sign across
+all coupled rooms (three blocks per day, no significant reversal). These are
+provisional conservative filters, not a physical model or commissioning rule.
+Numerical trial limits, manual review, 48 h settling and no-control policy
+remain unchanged. Existing effect review calculations remain unchanged.

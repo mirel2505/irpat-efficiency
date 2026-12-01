@@ -13,6 +13,7 @@ from .curve_gate import gate, coupled_zones
 from .thermal_balance import analyze_zone
 from .topology import temperature_conflicts
 from .weather_history import valid
+from .advice_persistence import blocks, comparable_weather, directional_evidence, common_persistent
 
 DAY = 86400
 SLOT = 300
@@ -100,6 +101,14 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                 or max(row["outdoor_means_c"]) >= min(r["target_c"] for r in rooms) - 3):
             row["status"] = "weather_not_comparable"
             continue
+        evidence = blocks(rooms, series, start)
+        if evidence is None:
+            row["status"] = "insufficient_block_data"
+            continue
+        if not comparable_weather(evidence):
+            row["status"] = "weather_not_comparable"
+            continue
+        row["block_min_coverage"] = min(b["coverage"] for b in evidence)
         row["common_errors_c"] = [d["common_error_c"] for d in days]
         row["status"] = "review_conditions"
         for rid in ids:
@@ -120,6 +129,17 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                                  "circuits": [dict(id=c["id"], position=c["position"],
                                                   manifold_id=c["manifold_id"])
                                               for c in circuits if c["room_id"] == rid]}
+        for rid, room in row["rooms"].items():
+            direction = room["direction"]
+            if direction in ("increase", "decrease"):
+                persistent, counts = directional_evidence(evidence, rid, direction)
+                room["supporting_blocks_per_day"] = counts
+                if not persistent:
+                    room["direction"] = "observe"
+                    room["persistence_guard"] = True
+            elif direction == "hold" and any(abs(b["errors"][rid]) > TOLERANCE + 1e-9 for b in evidence):
+                room["direction"] = "observe"
+                room["persistence_guard"] = True
         effect = latest_effect(topology, series, now, journal, since, zid, row["rooms"])
         effect = enrich_effect(effect, reviews, since)
         if effect["status"] == "observed_effect" and "saved_review" not in effect:
@@ -131,7 +151,9 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                                            room["direction"], row["outdoor_means_c"][-1])
                 if summary:
                     room["learning"] = summary
-        gate_status, sign, _, _ = gate(topology, series, journal, zid, now, since)
+        gate_status, sign, group_rooms, _ = gate(topology, series, journal, zid, now, since)
+        if gate_status == "eligible" and not common_persistent(blocks(group_rooms, series, start), sign):
+            gate_status = "common_not_persistent"
         if effect["status"] == "awaiting_effect" or any(r.get("effect_guard") for r in row["rooms"].values()):
             gate_status = "adjustment_review_required"
         row["curve_gate"] = gate_status
