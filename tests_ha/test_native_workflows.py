@@ -113,6 +113,7 @@ async def test_non_admin_cannot_read_or_modify(hass: HomeAssistant, hass_ws_clie
          "manifold_id": "unknown", "readings": {"unknown": 1}, "phase": "observation"},
     ]
     commands.extend([
+        {"type": f"{DOMAIN}/weekly_report", "entry_id":entry.entry_id, "mode":"heating"},
         {"type": f"{DOMAIN}/configuration_backup", "entry_id": entry.entry_id, "revision":"invalid", "action":"export"},
         {"type": f"{DOMAIN}/intervention_add", "entry_id": entry.entry_id, "fields":{}},
         {"type": f"{DOMAIN}/local_alerts", "entry_id": entry.entry_id, "revision":"invalid", "previous":False, "enabled":True},
@@ -307,3 +308,22 @@ async def test_configuration_restore_preserves_entry_and_requires_review(hass,ha
     assert reply["success"],reply
     assert entry.options["topology"]==t
     assert storage_key(entry,"history")==key
+
+
+async def test_weekly_report_no_data_is_not_zero(hass,hass_ws_client,enable_custom_integrations):
+    t,f=add_item(empty_topology(),"floors","Ground")
+    t,r=add_item(t,"rooms","Room",floor_id=f,heating_target_c=22)
+    entry=MockConfigEntry(domain=DOMAIN,title="Weekly",data={},options={"topology":t})
+    entry.add_to_hass(hass)
+    assert await async_setup_component(hass,DOMAIN,{})
+    await hass.async_block_till_done()
+    client=await hass_ws_client(hass)
+    await client.send_json({"id":1,"type":f"{DOMAIN}/weekly_report","entry_id":entry.entry_id,"mode":"heating"})
+    reply=await client.receive_json()
+    assert reply["success"],reply
+    result=reply["result"]
+    assert result["rooms"][r]["mean_c"] is None
+    assert result["rooms"][r]["coverage"]==0
+    assert result["rooms"][r]["within_observed"] is None
+    assert result["electricity"]=={}
+    assert result["manual_records"]==[]

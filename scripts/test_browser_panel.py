@@ -89,6 +89,11 @@ MOCK = """({entry, language}) => {
           entry.building_reports.interventions ||= [];
           entry.building_reports.interventions.push({id:'work-1',...request.fields});
           return entry.building_reports.interventions.at(-1);
+        case 'irpat_efficiency/weekly_report':
+          return {first:'2026-11-23',last:'2026-11-29',timezone:'Europe/Bucharest',mode:request.mode,
+                  rooms:{r:{mean_c:21.5,min_c:20,max_c:22,within_observed:.75,coverage:.5}},
+                  outdoor:{mean_c:4,coverage:.8},electricity:{s:{week:{electric_kwh:42,coverage:.5,current_tariff_cost:{amount:50.4,currency:'RON'},modes:{heating:{cop:3,coverage:.3}}}}},
+                  fuel:{b:{week:{raw_unit:'L',raw_quantity:10}}},manual_records:[],storage_warnings:{}};
         case 'irpat_efficiency/hybrid_cost': return {currency:'RON',hp_per_kwh_heat:.4,fuel_per_kwh_heat:.456,break_even_cop:2.63,lower_cost:'heat_pump'};
         case 'irpat_efficiency/profile_review':
           return {rows:[{position:1,name:'Loop',reference_lmin:1.2,
@@ -164,6 +169,13 @@ def run_case(browser, language, width, dark):
     expect(panel.get_by_role("heading",name=word("Consum și cheltuieli manuale","Manual consumption and expenses"))).to_have_count(0)
     panel.locator("button[data-page=energy]").click()
     expect(panel.locator(".room-tile")).to_have_count(0)
+    report=panel.locator("details.journal").filter(has=page.get_by_text(word("Raport săptămânal","Weekly report"),exact=True))
+    report.locator("summary").click()
+    expect(report.get_by_text("2026-11-23 — 2026-11-29 · Europe/Bucharest",exact=True)).to_be_visible()
+    expect(report.get_by_text(word("În toleranță din citirile valide: 75.0% · Acoperire: 50.0%","Within tolerance of valid samples: 75.0% · Coverage: 50.0%"),exact=True)).to_be_visible()
+    expect(report.get_by_text(word("Nu este consum exact al săptămânii.","Not exact weekly consumption."),exact=False)).to_be_visible()
+    assert page.evaluate("window.requests.find(r=>r.type==='irpat_efficiency/weekly_report').mode")=="heating"
+    report.locator("summary").click()
     hybrid=panel.locator("section.card").filter(has=page.get_by_role("heading",name=word("Costuri sistem hibrid","Hybrid system costs"),exact=True))
     hybrid.get_by_text(word("Calculator cost PDC / centrală","Heat pump / boiler cost calculator"),exact=True).click()
     hybrid.get_by_label(word("Monedă comună","Common currency"),exact=True).select_option("RON")
@@ -286,7 +298,7 @@ def run_case(browser, language, width, dark):
     # The manifold itself may scroll horizontally, the document must not.
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "Page has horizontal overflow"
     assert not errors, errors
-    assert set(page.evaluate("window.requests.map(r=>r.type)")) <= {"irpat_efficiency/intervention_add",
+    assert set(page.evaluate("window.requests.map(r=>r.type)")) <= {"irpat_efficiency/intervention_add","irpat_efficiency/weekly_report",
         "irpat_efficiency/overview", "irpat_efficiency/journal_append", "irpat_efficiency/manual_energy", "irpat_efficiency/room_chart", "irpat_efficiency/hybrid_cost",
         "irpat_efficiency/profile_review", "irpat_efficiency/export_data",
         "irpat_efficiency/configuration", "irpat_efficiency/configuration_action", "history/history_during_period"}
