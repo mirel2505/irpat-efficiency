@@ -366,3 +366,24 @@ async def test_beta3_temperature_store_archives_completed_days_without_reset(has
     reply=await client.receive_json()
     assert reply["success"],reply
     assert reply["result"]["points"][-1]==[day,21.5,None]
+
+
+async def test_native_diagnostics_excludes_private_configuration(hass, enable_custom_integrations):
+    import json
+    from custom_components.irpat_efficiency.diagnostics import async_get_config_entry_diagnostics
+    t,f=add_item(empty_topology(),"floors","Secret floor")
+    t,r=add_item(t,"rooms","Private room",floor_id=f,heating_target_c=22)
+    t,_=add_item(t,"bindings","Private sensor",room_id=r,entity_id="sensor.private_room")
+    entry=MockConfigEntry(domain=DOMAIN,title="Private home",data={},options={"topology":t})
+    entry.add_to_hass(hass)
+    hass.states.async_set("sensor.private_room", "21.234", {"unit_of_measurement":"°C"})
+    assert await async_setup_component(hass,DOMAIN,{})
+    await hass.async_block_till_done()
+    result=await async_get_config_entry_diagnostics(hass,entry)
+    assert result["active"]
+    assert all(result["components_loaded"].values())
+    assert result["configuration_counts"]["rooms"]==1
+    assert result["room_sensor_status"]["reported"]==1
+    encoded=json.dumps(result).lower()
+    for value in ("private","secret",entry.entry_id.lower(),r.lower(),"21.234"):
+        assert value not in encoded
