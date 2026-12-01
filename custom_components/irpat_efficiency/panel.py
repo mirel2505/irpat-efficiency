@@ -21,6 +21,7 @@ from .temperature_reader import read_rooms
 from .telemetry_reader import read_telemetry
 from .live_diagnostics import live_diagnostics
 from .area_metrics import overview as area_overview
+from .weekly_report import period as weekly_period, comfort as weekly_comfort, manual_records as weekly_manual_records
 from .fuel_economics import economic_overview
 from .hybrid_cost import candidate_pairs, scenario as hybrid_scenario, observed_overview
 from .operation_mode import classify_mode
@@ -729,6 +730,39 @@ async def ws_configuration_backup(hass, connection, msg):
             connection.send_error(msg["id"],"invalid_configuration_backup",str(exc))
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/weekly_report",
+    vol.Required("entry_id"): str,
+    vol.Required("mode"): vol.In(("heating","cooling")),
+})
+@websocket_api.require_admin
+@callback
+def ws_weekly_report(hass, connection, msg):
+    runtime=hass.data.get(DOMAIN,{})
+    entry=hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain!=DOMAIN or entry.entry_id not in runtime.get("active_entries",set()):
+        connection.send_error(msg["id"],"invalid_reference","No active installation")
+        return
+    tz=dt_util.get_time_zone(hass.config.time_zone)
+    if tz is None:
+        connection.send_error(msg["id"],"invalid_timezone","No valid HA time zone")
+        return
+    topology=entry.options.get("topology",empty_topology())
+    now=dt_util.utcnow().timestamp()
+    history=runtime["histories"][entry.entry_id]
+    energy=runtime["energy_monitors"][entry.entry_id]
+    reports=runtime["report_stores"][entry.entry_id]
+    first,stop,_,_=weekly_period(now,tz)
+    dates={"week":(first,stop)}
+    result=weekly_comfort(topology,history.data,history.configuration_hash if not history.save_failed else None,
+                          history.configuration_since,history.fingerprint(topology),now,tz,msg["mode"])
+    result["electricity"]=energy.overview(topology,read_telemetry(hass,topology),dates=dates,now=now) if not energy.save_failed else {}
+    result["fuel"]=energy.fuel.overview(topology,now,tz,dates=dates) if not energy.fuel_save_failed else {}
+    result["manual_records"]=weekly_manual_records(reports.manual_energy()["records"],first,stop)
+    result["storage_warnings"]={"temperature":history.save_failed,"electricity":energy.save_failed,"fuel":energy.fuel_save_failed}
+    connection.send_result(msg["id"],result)
+
+
 async def async_register(hass):
     """Register the API and static asset once per HA runtime."""
     runtime = hass.data[DOMAIN]
@@ -744,6 +778,7 @@ async def async_register(hass):
         websocket_api.async_register_command(hass, ws_configuration)
         websocket_api.async_register_command(hass, ws_configuration_action)
         websocket_api.async_register_command(hass, ws_configuration_backup)
+        websocket_api.async_register_command(hass, ws_weekly_report)
         websocket_api.async_register_command(hass, ws_overview)
         websocket_api.async_register_command(hass, ws_journal_append)
         websocket_api.async_register_command(hass, ws_adjustment_review)

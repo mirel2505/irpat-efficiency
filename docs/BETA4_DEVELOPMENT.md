@@ -94,3 +94,13 @@ No imported safety declarations or entity rewiring. Existing options and
 history storage remain untouched; normal configuration epoch logic applies.
 Full structural restoration, a new installation and history recovery still
 require a full HA backup. This is not a full migration/import feature.
+
+## Increment 11 — rolling weekly report
+Automatically calculated when opening Energy → Weekly report, for the seven
+completed local calendar days. Room means/extrema, valid sample fraction within
+current mode target/tolerance, actual slot coverage and outdoor mean use only
+current configuration retained history. DST-aware calendar bounds. Separate
+observed electricity and fuel with coverage, current tariff estimates, matched
+partial Q/E, and raw closing-report-date deltas. Manual records listed by entry
+date with original periods and units, not added to meter totals. No persistent
+weekly snapshots, background notifications or historical target reconstruction.

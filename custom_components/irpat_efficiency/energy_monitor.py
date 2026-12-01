@@ -85,13 +85,13 @@ class EnergyMonitor:
             self.fuel_save_failed = True
             _LOGGER.exception("Could not persist fuel history")
 
-    def overview(self, topology, telemetry):
+    def overview(self, topology, telemetry, *, dates=None, now=None):
         tz = dt_util.get_time_zone(self.hass.config.time_zone)
         if tz is None:
             return {}
         samples = self.meter_samples(topology, telemetry)
         try:
-            result = self.history.overview(samples, dt_util.utcnow().timestamp(), tz)
+            result = self.history.overview(samples, dt_util.utcnow().timestamp() if now is None else now, tz, dates=dates)
             for source in topology["sources"]:
                 for row in result.get(source["id"], {}).values():
                     row["current_tariff_cost"] = estimate_cost(row["electric_kwh"], source)

@@ -1059,6 +1059,65 @@ class IrpatEfficiencyPanel extends HTMLElement {
     return box;
   }
 
+  weeklyReport(entry) {
+    const box=this.node("details",undefined,"card journal");
+    box.append(this.node("summary",this.t("Raport săptămânal","Weekly report")));
+    box.append(this.node("p",this.t("Ultimele șapte zile calendaristice încheiate în fusul Home Assistant. Confortul este raportat la țintele și toleranțele configurației actuale, numai pentru date eligibile. Nu se completează golurile.","Last seven completed calendar dates in the Home Assistant time zone. Comfort is assessed against current targets and tolerances using eligible data only. Gaps are not filled."),"muted"));
+    const button=this.node("button",this.t("Actualizează raportul","Refresh report"));button.type="button";
+    const output=this.node("div");box.append(button,output);
+    const fmt=(v,u="")=>Number.isFinite(v)?v.toFixed(2)+u:"—";
+    const pct=v=>Number.isFinite(v)?(100*v).toFixed(1)+"%":"—";
+    const build=async()=>{
+      if(button.disabled||this.busy||this.setupBusy||this.journalSaving)return;
+      button.disabled=true;this.journalSaving=true;
+      output.replaceChildren(this.node("p",this.t("Se calculează…","Calculating…")));
+      try{
+        const r=await this._hass.callWS({type:"irpat_efficiency/weekly_report",entry_id:entry.entry_id,mode:this.displayMode});
+        if(!box.isConnected)return;
+        output.replaceChildren(this.node("strong",r.first+" — "+r.last+" · "+r.timezone));
+        if(Object.values(r.storage_warnings||{}).some(Boolean))output.append(this.node("p",this.t("Există erori de salvare; categoria afectată este omisă.","Storage errors exist; affected categories are omitted."),"status-warm"));
+        output.append(this.node("h3",this.t("Confort pe camere","Room comfort")));
+        for(const room of entry.topology.rooms){
+          const x=r.rooms?.[room.id]||{};
+          const row=this.node("div",undefined,"journal-record");
+          row.append(this.node("strong",room.name),this.node("small",this.t("Medie / min / max: ","Mean / min / max: ")+[x.mean_c,x.min_c,x.max_c].map(v=>fmt(v,"°C")).join(" / ")),
+            this.node("small",this.t("În toleranță din citirile valide: ","Within tolerance of valid samples: ")+pct(x.within_observed)+" · "+this.t("Acoperire: ","Coverage: ")+pct(x.coverage)));
+          output.append(row);
+        }
+        output.append(this.node("p",this.t("Exterior mediu: ","Mean outdoors: ")+fmt(r.outdoor?.mean_c,"°C")+" · "+this.t("Acoperire: ","Coverage: ")+pct(r.outdoor?.coverage),"muted"));
+        output.append(this.node("h3",this.t("Energie pe surse","Energy by source")));
+        for(const source of entry.topology.sources){
+          const e=r.electricity?.[source.id]?.week,f=r.fuel?.[source.id]?.week;
+          const row=this.node("div",undefined,"journal-record");row.append(this.node("strong",source.name));
+          row.append(this.node("small",this.t("Electricitate observată: ","Observed electricity: ")+fmt(e?.electric_kwh," kWh")+" · "+this.t("Acoperire: ","Coverage: ")+pct(e?.coverage)));
+          const cost=e?.current_tariff_cost;
+          if(cost)row.append(this.node("small",this.t("Estimare la tariful actual: ","Estimate at current tariff: ")+fmt(cost.amount," "+cost.currency)));
+          const m=e?.modes?.[r.mode];
+          if(m&&Number.isFinite(m.cop))row.append(this.node("small",this.t("Raport termic/electric asociat (parțial): ","Matched thermal/electric ratio (partial): ")+fmt(m.cop)+" · "+this.t("Acoperire: ","Coverage: ")+pct(m.coverage)));
+          if(f){
+            if(f.raw_unit)row.append(this.node("small",this.t("Diferențe la data raportării contorului: ","Counter differences by report date: ")+fmt(f.raw_quantity," "+f.raw_unit)+" · "+this.t("Nu este consum exact al săptămânii.","Not exact weekly consumption.")));
+            else row.append(this.node("small",this.t("Combustibil observat: ","Observed fuel input: ")+fmt(f.fuel_kwh," kWh")+" · "+this.t("Acoperire: ","Coverage: ")+pct(f.coverage)));
+            if(f.current_tariff_cost)row.append(this.node("small",this.t("Estimare combustibil la tariful actual: ","Fuel estimate at current tariff: ")+fmt(f.current_tariff_cost.amount," "+f.current_tariff_cost.currency)));
+          }
+          output.append(row);
+        }
+        output.append(this.node("h3",this.t("Înregistrări manuale după data înscrisă","Manual records by entry date")));
+        const manual=r.manual_records||[];
+        if(!manual.length)output.append(this.node("p",this.t("Nicio înregistrare.","No records."),"muted"));
+        for(const x of manual){
+          const row=this.node("div",undefined,"journal-record");row.append(this.node("strong",x.date+" · "+x.fuel+" · "+(x.kind==="purchase"?this.t("Alimentare","Purchase"):this.t("Consum","Consumption"))),
+            this.node("small",(x.source_name||this.t("Fără sursă asociată","Unassigned source"))+" · "+fmt(x.quantity," "+(x.unit||""))+" · "+fmt(x.cost," "+(x.currency||""))));
+          if(x.period_start)row.append(this.node("small",x.period_start+" — "+x.period_end));
+          output.append(row);
+        }
+        output.append(this.node("p",this.t("Înregistrările manuale și contoarele nu se însumează. Raportul parțial Q/E nu este COP integral. Estimările nu sunt facturi.","Manual entries and meters are not summed. Partial Q/E is not full-period COP. Estimates are not bills."),"muted"));
+      }catch(e){if(box.isConnected)output.replaceChildren(this.node("p",this.t("Raport indisponibil. Încearcă din nou.","Report unavailable. Try again."),"muted"));}
+      finally{this.journalSaving=false;button.disabled=false;}
+    };
+    button.addEventListener("click",build);box.addEventListener("toggle",()=>{if(box.open&&!output.children.length)build();});
+    return box;
+  }
+
   configurationBackup(entry) {
     const box=this.node("details",undefined,"card journal");box.append(this.node("summary",this.t("Backup și restaurare configurație","Configuration backup and restore")));
     box.append(this.node("p",this.t("Exportă configurația completă a topologiei (fără istoric). Restaurarea locală permite numai setări compatibile ale aceleiași instalări, cu aceleași ID-uri, asocieri și senzori. Pentru reinstalare, structură schimbată sau istoric folosește backup-ul complet HA.","Export the complete topology configuration (without history). Local restore allows only compatible settings of the same installation, IDs, mappings and sensors. For reinstall, changed structure or history use a full HA backup."),"muted"));
@@ -2160,7 +2219,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         grid.append(this.card(this.t(ro,en),(t[key]||[]).length));
       if(this.dashboardPage==="energy"){
         if(entry.energy_save_failed)main.append(this.node("p",this.t("Istoricul electric nu a putut fi salvat.","Electricity history could not be saved."),"status-warm"));
-        main.append(this.energyHistory(entry),this.fuelEconomics(entry),this.manualEnergy(entry),this.hybridCost(entry));
+        main.append(this.weeklyReport(entry),this.energyHistory(entry),this.fuelEconomics(entry),this.manualEnergy(entry),this.hybridCost(entry));
         if(this.viewMode==='expert')main.append(this.areaMetrics(entry));
         if(this.viewMode==="expert")main.append(this.exportData(entry),this.configurationBackup(entry));
         continue;

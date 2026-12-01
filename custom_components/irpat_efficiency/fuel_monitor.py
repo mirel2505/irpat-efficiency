@@ -50,10 +50,10 @@ class FuelMonitor:
                 "blocked": eid in electric, "signature_extra": [f["kind"], f["basis"], f["meter_unit"], f["meter_kwh_per_unit"]]}
         return result
 
-    def overview(self, topology, now, tz):
+    def overview(self, topology, now, tz, *, dates=None):
         samples = self.samples(topology, now)
         try:
-            result = self.history.overview(samples, now, tz)
+            result = self.history.overview(samples, now, tz, dates=dates)
         except ValueError:
             return {}
         for source in topology["sources"]:
