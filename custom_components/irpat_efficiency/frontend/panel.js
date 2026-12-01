@@ -1154,7 +1154,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     const works=this.node("details",undefined,"journal");works.append(this.node("summary",this.t("Jurnal intervenții clădire","Building intervention journal")+" · "+interventions.length));
     for(const i of interventions.slice().reverse()){const row=this.node("div",undefined,"journal-record");row.append(this.node("strong",i.name),this.node("small",(categories[i.kind]||i.kind)+" · "+when(i.start)+" — "+when(i.end)));if(i.note)row.append(this.node("p",i.note));works.append(row);}
     const wf=this.node("form"),wn=input(wf,this.t("Denumire lucrare","Work name"),"text");
-    const wk=this.setupField(wf,this.t("Tip intervenție","Intervention type"),"select","wall",Object.entries(categories));
+    const wk=this.setupField(wf,this.t("Tip intervenție","Intervention type"),"select","wall",Object.entries(categories));wk.setAttribute("aria-label",this.t("Tip intervenție","Intervention type"));
     const ws=input(wf,this.t("Începere lucrare","Work started"),"datetime-local"),we=input(wf,this.t("Finalizare lucrare","Work completed"),"datetime-local");ws.step=60;we.step=60;
     const wnote=notes(wf);submit(wf,this.t("Înregistrează intervenția","Record intervention"),()=>({type:"irpat_efficiency/intervention_add",fields:{name:wn.value,kind:wk.value,start:seconds(ws),end:seconds(we),note:wnote.value}}));
     works.append(wf,this.node("p",this.t("Înregistrează lucrarea după finalizare; pentru comparație alege perioade complet înainte și după lucrări. Jurnalul nu schimbă automat izolația configurată.","Record completed work; select periods wholly before and after the work. The journal does not automatically change configured insulation."),"muted"));box.append(works);
