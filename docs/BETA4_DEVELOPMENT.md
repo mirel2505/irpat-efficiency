@@ -57,3 +57,11 @@ bad room sensor samples and transition from collecting/settling/insufficient
 data to eligible advice. Stable notification IDs and runtime deduplication;
 restart can notify again if a failure persists. No phone push, no safety
 alarms, no equipment commands. User must review conditions before adjustment.
+
+## Increment 7 — optional building description
+Home setup stores optional heated area, mean ceiling height, wall/roof/floor
+insulation thickness and material, wall structure, glazing, finishes and notes.
+Zero thickness means uninsulated, absent means unknown. Validated metadata in
+existing topology, automatically included in analysis export. No default
+material conductivities, calculated heat loss, design load or insulation
+rating. Existing room areas remain the denominator for mapped-source metrics.

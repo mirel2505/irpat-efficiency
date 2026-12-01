@@ -1453,6 +1453,24 @@ class IrpatEfficiencyPanel extends HTMLElement {
     this.setupBusy=false; this.render();
   }
 
+  buildingDetailsForm(topology) {
+    const box=this.node("details",undefined,"setup-item");box.append(this.node("summary",this.t("Construcție și izolație (opțional)","Building and insulation (optional)")));
+    const current=topology.building_details||{}, fields={};
+    const form=this.setupForm(box,this.t("Salvează datele clădirii","Save building details"),()=>{
+      const values={};
+      for(const [key,f] of Object.entries(fields))values[key]=f.value.trim()===""?null:f.type==="number"?Number(f.value):f.value;
+      this.setupAction("building_details",values);
+    });
+    for(const [key,ro,en,min,max] of [["heated_area_m2","Suprafață încălzită (m²)","Heated area (m²)",1,100000],["ceiling_height_m","Înălțime medie (m)","Average ceiling height (m)",1,20],["wall_insulation_cm","Izolație pereți (cm)","Wall insulation (cm)",0,100],["roof_insulation_cm","Izolație tavan/acoperiș (cm)","Ceiling/roof insulation (cm)",0,100],["floor_insulation_cm","Izolație pardoseală (cm)","Floor insulation (cm)",0,100]]){
+      const f=this.setupField(form.form,this.t(ro,en),"number",current[key]);f.min=min;f.max=max;fields[key]=f;
+    }
+    for(const [key,ro,en] of [["wall_material","Material pereți","Wall material"],["wall_insulation_material","Material izolație pereți","Wall insulation material"],["roof_insulation_material","Material izolație tavan","Roof insulation material"],["floor_insulation_material","Material izolație pardoseală","Floor insulation material"],["windows","Tâmplărie și geamuri","Windows and glazing"],["floor_finish","Finisaje pardoseală","Floor finishes"],["notes","Observații / zone cu izolații diferite","Notes / different insulation areas"]]){
+      const f=this.setupField(form.form,this.t(ro,en),"text",current[key]);f.maxLength=key==="notes"?1000:120;fields[key]=f;
+    }
+    form.form.append(this.node("p",this.t("Completează doar ce cunoști. 0 cm înseamnă fără izolație; gol înseamnă necunoscut. Date descriptive, nu calcul certificat al pierderilor sau al necesarului termic. Salvarea modifică configurația de analiză.","Enter known values only. 0 cm means no insulation; blank means unknown. Descriptive data, not certified heat-loss or design-load calculations. Saving changes the analysis configuration."),"muted"));
+    form.finish();return box;
+  }
+
   setupField(form,label,type,value="",options=[]) {
     const wrap=this.node("label",label);
     const field=this.node(type==="select"?"select":"input");
@@ -1598,6 +1616,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     };
     const stepHeading=this.node("div",undefined,"hero-heading");stepHeading.append(this.icon(["home","rooms","sensor","loops","heat","check"][this.setupStep]),this.node("h2",steps[this.setupStep][1]));section.append(stepHeading);
     if(this.setupStep===0) {
+      section.append(this.buildingDetailsForm(t));
       section.append(this.node("p",this.t("Importă etajele și camerele existente sau adaugă etaje manual. Senzorii unici sau desemnați în Home Assistant sunt asociați automat.","Import existing floors and rooms or add floors manually. Unique or designated Home Assistant sensors are linked automatically.")));
       const areas=Object.entries(d.native_areas),nativeFloors=Object.entries(d.native_floors);
       if(areas.length){

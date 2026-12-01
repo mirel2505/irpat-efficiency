@@ -17,6 +17,7 @@ from .telemetry_reader import read_telemetry
 from .source_settings import set_source_settings
 from .operation_mode import configure_mode, MODES
 from .accounting_meter import configure_raw_meter, meter_unit
+from .building_details import configure_building
 
 
 def revision(entry):
@@ -94,6 +95,8 @@ def _room_fields(payload):
 def apply_action(hass, topology, action, p):
     """Apply a single confirmed action; no service calls or registry writes."""
     data = deepcopy(topology)
+    if action == "building_details":
+        return configure_building(data, p)
     if action == "import":
         floors, areas = read_structure(hass)
         fallback = p.get("fallback_floor")
