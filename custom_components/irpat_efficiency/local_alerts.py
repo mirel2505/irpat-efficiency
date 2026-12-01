@@ -16,7 +16,7 @@ class AlertState:
         self.notified_bad = (self.notified_bad & bad) | confirmed
         self.bad_previous = bad
         ready = {zid for zid, row in advice.items() if row.get("status") == "review_conditions"
-                 and self.previous_advice.get(zid) in ("collecting","settling","insufficient_data")}
+                 and self.previous_advice.get(zid) in ("collecting","settling","insufficient_data","insufficient_block_data","weather_not_comparable")}
         self.previous_advice = {zid: row.get("status") for zid,row in advice.items()}
         return {"sensor_issue_count":len(new_bad),"review_ready_count":len(ready)}
 

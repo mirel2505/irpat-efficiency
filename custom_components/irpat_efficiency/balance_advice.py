@@ -13,7 +13,7 @@ from .curve_gate import gate, coupled_zones
 from .thermal_balance import analyze_zone
 from .topology import temperature_conflicts
 from .weather_history import valid
-from .advice_persistence import blocks, comparable_weather, directional_evidence, common_persistent
+from .advice_persistence import blocks, comparable_weather, directional_evidence
 
 DAY = 86400
 SLOT = 300
@@ -151,9 +151,7 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                                            room["direction"], row["outdoor_means_c"][-1])
                 if summary:
                     room["learning"] = summary
-        gate_status, sign, group_rooms, _ = gate(topology, series, journal, zid, now, since)
-        if gate_status == "eligible" and not common_persistent(blocks(group_rooms, series, start), sign):
-            gate_status = "common_not_persistent"
+        gate_status, sign, _, _ = gate(topology, series, journal, zid, now, since)
         if effect["status"] == "awaiting_effect" or any(r.get("effect_guard") for r in row["rooms"].values()):
             gate_status = "adjustment_review_required"
         row["curve_gate"] = gate_status

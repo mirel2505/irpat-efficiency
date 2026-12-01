@@ -127,3 +127,10 @@ all coupled rooms (three blocks per day, no significant reversal). These are
 provisional conservative filters, not a physical model or commissioning rule.
 Numerical trial limits, manual review, 48 h settling and no-control policy
 remain unchanged. Existing effect review calculations remain unchanged.
+
+## Pre-release audit — shared recommendation gates
+Move six-hour common-error and weather checks into the shared curve gate so
+the Expert reviewed curve workflow cannot bypass the Home page restriction.
+Retain distinct status for insufficient data, weather and common persistence.
+Local eligibility notifications recognize the new waiting statuses. Added
+regression tests for both missing blocks and reversal in the Expert workflow.

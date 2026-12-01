@@ -19,3 +19,11 @@ class LocalAlertsTests(unittest.TestCase):
         a.advance({},{"z":{"status":"settling"}})
         self.assertEqual(a.advance({},ready)["review_ready_count"],1)
         self.assertEqual(a.advance({},ready)["review_ready_count"],0)
+
+
+    def test_new_block_and_weather_status_transitions(self):
+        for status in ("insufficient_block_data","weather_not_comparable"):
+            a=AlertState()
+            a.advance({},{"z":{"status":status}})
+            self.assertEqual(a.advance({},{"z":{"status":"review_conditions"}})["review_ready_count"],1)
+            self.assertEqual(a.advance({},{"z":{"status":"review_conditions"}})["review_ready_count"],0)

@@ -3,6 +3,7 @@ from datetime import datetime
 from .calculations import balancing_capability
 from .topology import temperature_conflicts
 from .weather_history import daily_observations, valid, DAY, SLOT
+from .advice_persistence import blocks, comparable_weather, common_persistent
 
 TOLERANCE = 0.3
 EPS = 1e-9
@@ -96,8 +97,15 @@ def gate(topology, series, journal, zone_id, now, since):
     outdoor = [r["outdoor_c"] for r in rows]
     if abs(outdoor[0] - outdoor[1]) > 2 or max(outdoor) >= min(r["target_c"] for r in rooms) - 3:
         return "weather_not_comparable", None, rooms, last
+    evidence = blocks(rooms, series, start)
+    if evidence is None:
+        return "balance_data_required", None, rooms, last
+    if not comparable_weather(evidence):
+        return "weather_not_comparable", None, rooms, last
     signs = [common_sign(r) for r in rows]
     if signs[0] and signs[0] == signs[1]:
+        if not common_persistent(evidence, signs[0]):
+            return "common_not_persistent", None, rooms, last
         return "eligible", signs[0], rooms, last
     if all(abs(e) <= TOLERANCE + EPS for r in rows for e in r["room_errors_c"].values()):
         return "near_targets", None, rooms, last

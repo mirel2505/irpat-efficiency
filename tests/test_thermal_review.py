@@ -101,3 +101,18 @@ class ThermalReviewTests(unittest.TestCase):
         result = review_curve(t,self.s,[],self.z,3*86400,[0,86400,172800],now=end,since=0,reviewed=True)
         self.assertEqual(result['status'], 'balance_required')
         self.assertIsNone(result['direction'])
+
+
+    def test_expert_review_rejects_reversing_common_error(self):
+        for s in range(0,self.end,300):
+            self.s[self.r][str(s)]=20 if s%86400<64800 else 23
+        result=self.curve()
+        self.assertEqual(result["status"],"common_not_persistent")
+        self.assertIsNone(result["direction"])
+
+    def test_expert_review_rejects_missing_block(self):
+        for s in range(86400,86400+2400,300):
+            del self.s[self.r][str(s)]
+        result=self.curve()
+        self.assertEqual(result["status"],"balance_data_required")
+        self.assertIsNone(result["direction"])
