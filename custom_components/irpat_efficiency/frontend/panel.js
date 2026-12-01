@@ -1059,6 +1059,48 @@ class IrpatEfficiencyPanel extends HTMLElement {
     return box;
   }
 
+  configurationBackup(entry) {
+    const box=this.node("details",undefined,"card journal");box.append(this.node("summary",this.t("Backup și restaurare configurație","Configuration backup and restore")));
+    box.append(this.node("p",this.t("Exportă configurația completă a topologiei (fără istoric). Restaurarea locală permite numai setări compatibile ale aceleiași instalări, cu aceleași ID-uri, asocieri și senzori. Pentru reinstalare, structură schimbată sau istoric folosește backup-ul complet HA.","Export the complete topology configuration (without history). Local restore allows only compatible settings of the same installation, IDs, mappings and sensors. For reinstall, changed structure or history use a full HA backup."),"muted"));
+    const download=this.node("button",this.t("Pregătește backup configurație","Prepare configuration backup"));download.type="button";
+    const links=this.node("div"),status=this.node("p",undefined,"muted");status.setAttribute("role","status");
+    const file=this.node("input");file.type="file";file.accept=".json,application/json";file.setAttribute("aria-label",this.t("Fișier configurație","Configuration file"));
+    const preview=this.node("button",this.t("Verifică fișierul","Review file"));preview.type="button";
+    const changes=this.node("div"),apply=this.node("button",this.t("Restaurează setările verificate","Restore reviewed settings"));apply.type="button";apply.disabled=true;
+    box.append(download,links,file,preview,changes,apply,status);
+    let checked=null;
+    const invalidate=()=>{checked=null;apply.disabled=true;changes.replaceChildren();};
+    file.addEventListener("change",invalidate);
+    const perform=async(fn)=>{
+      if(this.busy||this.setupBusy||this.journalSaving)return;
+      this.journalSaving=true;download.disabled=true;preview.disabled=true;file.disabled=true;apply.disabled=true;
+      try{await fn();}catch(e){invalidate();status.textContent=this.t("Operație neconfirmată: ","Operation not confirmed: ")+String(e?.message||"");}
+      finally{this.journalSaving=false;download.disabled=false;preview.disabled=false;file.disabled=false;apply.disabled=!checked;}
+    };
+    const ws=fields=>this._hass.callWS({type:"irpat_efficiency/configuration_backup",entry_id:entry.entry_id,revision:entry.revision,...fields});
+    download.addEventListener("click",()=>perform(async()=>{
+      const f=await ws({action:"export"});
+      for(const link of links.querySelectorAll("a")){URL.revokeObjectURL(link.href);this.exportUrls.delete(link.href);}
+      const url=URL.createObjectURL(new Blob([f.content],{type:"application/json"}));this.exportUrls.add(url);
+      const a=this.node("a",this.t("Descarcă backup configurație","Download configuration backup"),"action");a.href=url;a.download=f.filename;links.replaceChildren(a);
+      status.textContent=this.t("Fișier pregătit; păstrează-l local, conține ID-uri private.","File ready; keep it private, it contains private IDs.");
+    }));
+    preview.addEventListener("click",()=>perform(async()=>{
+      invalidate();const selected=file.files?.[0];if(!selected||selected.size>262144)throw new Error(this.t("Alege un JSON de cel mult 256 KiB.","Choose a JSON up to 256 KiB."));
+      const content=await selected.text(),r=await ws({action:"preview",content});
+      changes.append(this.node("strong",r.count+" "+this.t("modificări compatibile","compatible changes")));
+      for(const x of r.changes.slice(0,100))changes.append(this.node("p",x.collection+" / "+(x.id||"")+" / "+x.field+": "+JSON.stringify(x.before)+" → "+JSON.stringify(x.after),"muted"));
+      if(r.count>100)changes.append(this.node("p",this.t("Prea multe modificări pentru revizuire în panou. Restaurarea este blocată.","Too many changes for panel review. Restore is blocked.")));
+      if(r.count>0&&r.count<=100)checked={content,token:r.token};
+      status.textContent=this.t("Verificare finalizată. Nicio setare modificată.","Review complete. No setting changed.");
+    }));
+    apply.addEventListener("click",()=>{
+      if(!checked||!window.confirm(this.t("Ai păstrat un backup actual și confirmi restaurarea setărilor afișate?","Have you kept a current backup and confirm restoring the displayed settings?")))return;
+      perform(async()=>{await ws({action:"restore",...checked,confirmed:true});invalidate();status.textContent=this.t("Setări restaurate. Reîncarcă panoul pentru a vedea configurația actuală.","Settings restored. Refresh the panel to see current configuration.");await this.refresh();});
+    });
+    return box;
+  }
+
   exportData(entry) {
     const box=this.node("details",undefined,"card journal");
     box.append(this.node("summary",this.t("Export date","Export data")));
@@ -2120,12 +2162,12 @@ class IrpatEfficiencyPanel extends HTMLElement {
         if(entry.energy_save_failed)main.append(this.node("p",this.t("Istoricul electric nu a putut fi salvat.","Electricity history could not be saved."),"status-warm"));
         main.append(this.energyHistory(entry),this.fuelEconomics(entry),this.manualEnergy(entry),this.hybridCost(entry));
         if(this.viewMode==='expert')main.append(this.areaMetrics(entry));
-        if(this.viewMode==="expert")main.append(this.exportData(entry));
+        if(this.viewMode==="expert")main.append(this.exportData(entry),this.configurationBackup(entry));
         continue;
       }
       if(this.dashboardPage==="analysis"){
         main.append(this.liveDiagnostics(entry),this.defrostHistory(entry),this.modeHistory(entry),this.alertSettings(entry));
-        if(this.viewMode==="expert")main.append(grid,this.thermalDiagnostics(entry),this.weatherObservations(entry),this.inertiaReview(entry),this.buildingReports(entry),this.exportData(entry));
+        if(this.viewMode==="expert")main.append(grid,this.thermalDiagnostics(entry),this.weatherObservations(entry),this.inertiaReview(entry),this.buildingReports(entry),this.exportData(entry),this.configurationBackup(entry));
         else main.append(this.node("p",this.t("Activează Expert pentru analiza curbei meteo, inerției, rapoarte și export.","Select Expert for weather curve, inertia, reports and export."),"page-intro"));
         continue;
       }

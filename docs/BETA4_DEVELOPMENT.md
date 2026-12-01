@@ -82,3 +82,15 @@ available for legacy reports. The weather-normalized net-heat metric is
 observational, not causal savings. Measurement signatures now include nonzero
 sensor offsets; zero offsets preserve legacy signature compatibility. No
 automatic changes to building metadata, no retrospective measurements.
+
+## Increment 10 — configuration snapshot and restricted restore
+Separate versioned JSON (complete topology, no history), max 256 KiB. Only
+same HA entry and storage generation; require unchanged collections, IDs,
+structural references, sensor bindings and other unsupported metadata. Restore
+validated names, room targets/area/tolerances, local offsets, loop length,
+electric tariffs and building details. Preview server-computed differences,
+revision and exact-document token; explicit confirmation before applying.
+No imported safety declarations or entity rewiring. Existing options and
+history storage remain untouched; normal configuration epoch logic applies.
+Full structural restoration, a new installation and history recovery still
+require a full HA backup. This is not a full migration/import feature.

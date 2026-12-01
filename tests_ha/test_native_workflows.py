@@ -113,6 +113,7 @@ async def test_non_admin_cannot_read_or_modify(hass: HomeAssistant, hass_ws_clie
          "manifold_id": "unknown", "readings": {"unknown": 1}, "phase": "observation"},
     ]
     commands.extend([
+        {"type": f"{DOMAIN}/configuration_backup", "entry_id": entry.entry_id, "revision":"invalid", "action":"export"},
         {"type": f"{DOMAIN}/intervention_add", "entry_id": entry.entry_id, "fields":{}},
         {"type": f"{DOMAIN}/local_alerts", "entry_id": entry.entry_id, "revision":"invalid", "previous":False, "enabled":True},
         {"type": f"{DOMAIN}/hybrid_cost", "entry_id": entry.entry_id, "revision": "invalid",
@@ -274,3 +275,35 @@ async def test_intervention_persists_after_reload(hass, hass_ws_client, enable_c
     reply=await client.receive_json()
     assert reply["success"],reply
     assert reply["result"][0]["building_reports"]["interventions"]==[saved]
+
+
+async def test_configuration_restore_preserves_entry_and_requires_review(hass,hass_ws_client,enable_custom_integrations):
+    from custom_components.irpat_efficiency.dashboard_config import revision
+    from custom_components.irpat_efficiency.storage_identity import storage_key
+    t,f=add_item(empty_topology(),"floors","Ground")
+    t,r=add_item(t,"rooms","Room",floor_id=f,heating_target_c=22)
+    entry=MockConfigEntry(domain=DOMAIN,title="Backup",data={},options={"topology":t})
+    entry.add_to_hass(hass)
+    assert await async_setup_component(hass,DOMAIN,{})
+    await hass.async_block_till_done()
+    client=await hass_ws_client(hass)
+    key=storage_key(entry,"history")
+    base={"type":f"{DOMAIN}/configuration_backup","entry_id":entry.entry_id}
+    await client.send_json({"id":1,**base,"action":"export","revision":revision(entry)})
+    reply=await client.receive_json()
+    assert reply["success"],reply
+    content=reply["result"]["content"]
+    changed={**t,"rooms":[{**t["rooms"][0],"heating_target_c":21}]}
+    hass.config_entries.async_update_entry(entry,options={**entry.options,"topology":changed})
+    await client.send_json({"id":2,**base,"action":"preview","revision":revision(entry),"content":content})
+    reply=await client.receive_json()
+    assert reply["success"],reply
+    token=reply["result"]["token"]
+    assert entry.options["topology"]["rooms"][0]["heating_target_c"]==21
+    await client.send_json({"id":3,**base,"action":"restore","revision":revision(entry),"content":content,"token":token})
+    assert not (await client.receive_json())["success"]
+    await client.send_json({"id":4,**base,"action":"restore","revision":revision(entry),"content":content,"token":token,"confirmed":True})
+    reply=await client.receive_json()
+    assert reply["success"],reply
+    assert entry.options["topology"]==t
+    assert storage_key(entry,"history")==key

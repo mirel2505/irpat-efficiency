@@ -15,6 +15,8 @@ import voluptuous as vol
 from .const import DOMAIN
 from .topology import empty_topology, TopologyError
 from .dashboard_config import snapshot, revision, apply_action
+from .configuration_backup import export as export_configuration, prepare as prepare_configuration
+from .storage_identity import generation
 from .temperature_reader import read_rooms
 from .telemetry_reader import read_telemetry
 from .live_diagnostics import live_diagnostics
@@ -688,6 +690,45 @@ async def ws_intervention_add(hass, connection, msg):
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/configuration_backup",
+    vol.Required("entry_id"): str,
+    vol.Required("revision"): str,
+    vol.Required("action"): vol.In(("export","preview","restore")),
+    vol.Optional("content"): vol.All(str, vol.Length(max=262144)),
+    vol.Optional("token"): str,
+    vol.Optional("confirmed"): bool,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_configuration_backup(hass, connection, msg):
+    runtime=hass.data.get(DOMAIN,{})
+    entry=hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain!=DOMAIN or entry.entry_id not in runtime.get("active_entries",set()):
+        connection.send_error(msg["id"],"invalid_reference","No active installation")
+        return
+    async with runtime.setdefault("draft_locks",{}).setdefault(entry.entry_id,asyncio.Lock()):
+        if revision(entry)!=msg["revision"]:
+            connection.send_error(msg["id"],"configuration_changed","Refresh configuration")
+            return
+        try:
+            topology=entry.options.get("topology",empty_topology())
+            if msg["action"]=="export":
+                result={"content":export_configuration(topology,entry.entry_id,generation(entry)),
+                        "filename":"thermelyvo-configuration.json"}
+            else:
+                updated,result=prepare_configuration(topology,msg["content"],entry.entry_id,generation(entry),msg["revision"])
+                if msg["action"]=="restore":
+                    if msg.get("confirmed") is not True or msg.get("token")!=result["token"]:
+                        raise ValueError("review_required")
+                    if updated!=topology:
+                        hass.config_entries.async_update_entry(entry,options={**entry.options,"topology":updated})
+                    result={"restored":True,"count":result["count"],"revision":revision(entry)}
+            connection.send_result(msg["id"],result)
+        except (ValueError,TypeError,KeyError,RecursionError) as exc:
+            connection.send_error(msg["id"],"invalid_configuration_backup",str(exc))
+
+
 async def async_register(hass):
     """Register the API and static asset once per HA runtime."""
     runtime = hass.data[DOMAIN]
@@ -702,6 +743,7 @@ async def async_register(hass):
     if not runtime.get("api_registered"):
         websocket_api.async_register_command(hass, ws_configuration)
         websocket_api.async_register_command(hass, ws_configuration_action)
+        websocket_api.async_register_command(hass, ws_configuration_backup)
         websocket_api.async_register_command(hass, ws_overview)
         websocket_api.async_register_command(hass, ws_journal_append)
         websocket_api.async_register_command(hass, ws_adjustment_review)
