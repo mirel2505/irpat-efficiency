@@ -166,6 +166,16 @@ def apply_action(hass, topology, action, p):
             if room["id"] in ids:
                 data = edit_item(data, "rooms", room["id"], room["name"], **{mode+"_target_c": p["value"]})
         return data
+    if action == "condensation_margin":
+        room = next((r for r in data["rooms"] if r["id"] == p["id"]), None)
+        value = p["value"]
+        if room is None or type(value) not in (int,float) or not isfinite(value) or not 2 <= value <= 5:
+            raise TopologyError("invalid_number")
+        if value == 2:
+            room.pop("condensation_margin_c", None)
+        else:
+            room["condensation_margin_c"] = value
+        return data
     if action in ("comfort_tolerance", "sensor_offset"):
         collection, key, lo, hi = (("rooms", "comfort_tolerance_c", .1, 2)
                                    if action == "comfort_tolerance" else ("bindings", "offset_c", -5, 5))

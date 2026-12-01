@@ -566,6 +566,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         const details=this.node("div");
         details.append(this.node("strong",room.name),
           this.node("div",this.t("Punct de rouă: ","Dew point: ")+fmt(c.dew_point_c,"°C")),
+          this.node("div",this.t("Marjă avertizare: ","Warning margin: ")+fmt(c.configured_margin_c??2,"°C")),
           this.node("div",this.t("Marjă suprafață: ","Surface margin: ")+fmt(c.surface?.margin_c,"°C")),
           this.node("div",this.t("Marjă apă (indicator): ","Water margin (proxy): ")+fmt(c.supply_proxy?.margin_c,"°C")));
         line.append(details,this.node("span",labels[c.status]||c.status));
@@ -1676,6 +1677,8 @@ class IrpatEfficiencyPanel extends HTMLElement {
         f.finish();
         const cf=this.setupForm(row,this.t("Salvează toleranța","Save tolerance"),()=>this.setupAction("comfort_tolerance",{id:room.id,value:Number(tol.value)}));
         const tol=this.setupField(cf.form,this.t("Toleranță confort ± °C","Comfort tolerance ± °C"),"number",room.comfort_tolerance_c??.3);tol.min=.1;tol.max=2;tol.step=.1;tol.required=true;cf.form.append(this.node("small",this.t("Pentru afișarea confortului; pragurile algoritmului hidraulic rămân neschimbate.","For comfort display; hydraulic algorithm thresholds remain unchanged."),"muted"));cf.finish();
+        const mfCond=this.setupForm(row,this.t("Salvează marja anti-condens","Save condensation margin"),()=>this.setupAction("condensation_margin",{id:room.id,value:Number(cm.value)}));
+        const cm=this.setupField(mfCond.form,this.t("Marjă avertizare condens (°C)","Condensation warning margin (°C)"),"number",room.condensation_margin_c??2);cm.min=2;cm.max=5;cm.step=.1;cm.required=true;mfCond.form.append(this.node("small",this.t("Prag informativ, nu protecție fizică. Respectă cerințele producătorului.","Advisory threshold, not physical protection. Follow manufacturer requirements."),"muted"));mfCond.finish();
         if(t.floors.length>1){const mf=this.setupForm(row,this.t("Mută camera","Move room"),()=>this.setupAction("move_room",{id:room.id,floor_id:floor.value}));const floor=this.setupField(mf.form,this.t("Etaj","Floor"),"select",room.floor_id,floorOptions);mf.finish();}
         this.setupRemove(row,"rooms",room.id,room.name);section.append(row);
       }

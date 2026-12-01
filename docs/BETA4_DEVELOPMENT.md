@@ -65,3 +65,9 @@ Zero thickness means uninsulated, absent means unknown. Validated metadata in
 existing topology, automatically included in analysis export. No default
 material conductivities, calculated heat loss, design load or insulation
 rating. Existing room areas remain the denominator for mapped-source metrics.
+
+## Increment 8 — room-specific condensation warning margin
+Optional room margin 2–5°C (default 2°C), applied to synchronized measured
+surface and supply-water proxy assessments. UI displays the configured
+margin. No reduction below the existing conservative default; no declaration
+of safe cooling, no automatic actuator or cooling-curve commands.

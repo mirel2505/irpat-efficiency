@@ -59,3 +59,12 @@ class CondensationTests(unittest.TestCase):
     def test_bad_threshold(self):
         with self.assertRaises(ValueError):
             self.check(margin_c=0)
+
+
+    def test_configured_warning_margin(self):
+        from custom_components.irpat_efficiency.condensation import configured_margin
+        self.assertEqual(configured_margin({}),2)
+        self.assertEqual(configured_margin({"condensation_margin_c":4}),4)
+        self.assertEqual(configured_margin({"condensation_margin_c":1}),2)
+        self.assertEqual(self.check(surface=self.sample(20),margin_c=4)["status"],"review_risk")
+        self.assertEqual(self.check(margin_c=4)["configured_margin_c"],4)

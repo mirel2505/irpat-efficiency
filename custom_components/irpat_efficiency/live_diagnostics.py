@@ -3,7 +3,7 @@ from datetime import datetime
 from math import isfinite
 
 from .calculations import thermal_power_w
-from .condensation import assess_room
+from .condensation import assess_room, configured_margin
 
 
 def _valid(sample, now):
@@ -66,5 +66,5 @@ def live_diagnostics(topology, telemetry, rooms, now):
         mids = {c['manifold_id'] for c in topology['circuits'] if c.get('room_id') == rid}
         supply = index.get(('manifolds', next(iter(mids)), 'supply_temperature')) if len(mids) == 1 else None
         condensation[rid] = assess_room(air, index.get(('rooms',rid,'humidity')), now=now,
-            surface=index.get(('rooms',rid,'surface_temperature')), supply=supply)
+            surface=index.get(('rooms',rid,'surface_temperature')), supply=supply, margin_c=configured_margin(room))
     return {'sources': sources, 'condensation': condensation}

@@ -28,7 +28,7 @@ def assess_room(air, humidity, *, now, surface=None, supply=None,
         raise ValueError("invalid_threshold")
     result = {"dew_point_c": None, "surface": {"status": "unknown"},
               "supply_proxy": {"status": "unknown"}, "status": "unknown",
-              "hardware_protection_required": True}
+              "hardware_protection_required": True, "configured_margin_c": margin_c}
     a, h = _reading(air, now, max_age), _reading(humidity, now, max_age)
     if a is None or h is None or abs(a[1] - h[1]) > max_skew:
         return result
@@ -54,6 +54,11 @@ def assess_room(air, humidity, *, now, surface=None, supply=None,
     elif result["supply_proxy"]["status"] == "above_margin":
         result["status"] = "proxy_only"
     return result
+
+
+def configured_margin(room):
+    value = room.get("condensation_margin_c", 2.0)
+    return value if _finite(value) and 2 <= value <= 5 else 2.0
 
 
 def summarize_zone(rooms, expected_ids):
