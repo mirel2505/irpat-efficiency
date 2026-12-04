@@ -98,7 +98,8 @@ def recommendations(topology, series, now, journal, since, reviews=()):
         row["curve_gate"] = gate_status
         if group_rooms is not None and valid(since):
             quality = quality_flags(series, [r["id"] for r in group_rooms],
-                                    max(start, int((since+SLOT-1)//SLOT)*SLOT), end)
+                                    max(end-DAY if gate_status in ("eligible","near_targets") else start,
+                                        int((since+SLOT-1)//SLOT)*SLOT), end)
             if quality:
                 row["sensor_quality"] = quality
                 row["status"] = "sensor_quality_review"

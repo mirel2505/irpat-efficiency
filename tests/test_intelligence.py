@@ -28,3 +28,15 @@ class IntelligenceTests(unittest.TestCase):
         self.assertEqual(len(s["recommendations"]),2)
         self.assertEqual(s["recommendations"][0]["hours"],2)
         self.assertEqual(s["hours"],3)
+
+
+    def test_diagnostics_saved_without_creating_recommendations(self):
+        t={"rooms":[{"id":"r","name":"Room","heating_target_c":22}]}
+        advice={"z":{"name":"Z","status":"weather_not_comparable","rooms":{},
+            "weather_diagnostics":{"daily_difference_c":4.1},
+            "relative_observations":{"r":{"median_relative_error_c":-1.0}},
+            "sensor_quality":{"r":{"flags":["isolated_spike"]}}}}
+        r=make_report(t,"a",0,{},[],advice)
+        self.assertEqual(r["diagnostics"]["z"]["weather_diagnostics"],advice["z"]["weather_diagnostics"])
+        self.assertEqual(r["diagnostics"]["z"]["sensor_quality"],advice["z"]["sensor_quality"])
+        self.assertEqual(summary([r],3600)["24h"]["recommendations"],[])

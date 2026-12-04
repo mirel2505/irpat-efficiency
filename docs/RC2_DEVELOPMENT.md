@@ -9,3 +9,10 @@ Base: public RC1, commit 67a23cac5869a07368cf28ed8b1ae68ba3542fd1. Development o
 - Old stored reports and configuration remain unchanged. The new detailed diagnostics are currently shown in the live panel, not retrospectively added to the hourly journal.
 - Tests: synthetic daily mismatch, block mismatch, low load with incomplete block evidence, reversed residuals, exact threshold, and Romanian/English Chromium display without an action-review button.
 - Pending: sensor quality and anomaly handling across advice gates, persistent journal details, adaptive eligibility based on validated evidence under changing weather. No claim that the comparison threshold has been relaxed or that weather-independent hydraulic advice is validated.
+
+
+## Increment 2 — adaptive review, sensor screening and journal
+- Directional manual review only for weather compensation and a configured single source or complete independent alternate-source evidence. Daily and paired block weather changes ≤6°C, meaningful load in all eight blocks, same-sign residual beyond ±0.3°C in every block, residual range ≤0.6°C. These are provisional experimental thresholds. No quantitative flow trial or learning summary on the adaptive path. Existing effect guards and 24-hour balance rule remain.
+- Aggregate quality flags: isolated ≥3°C spike returning within 0.5°C; exact flatline 24h while outdoors and another room vary; ≥6°C room excursion in six hours with comparatively stable peers. Suspicions, not physical fault attribution. Suspicious windows block advice and training; raw history unchanged. No individual sensor-level attribution or automatic correction.
+- Detailed diagnostic fields are persisted in new hourly reports, with no backfill or history rewrite. HA Control direct journal access remains unavailable.
+- Nine additional unit tests and two JS assertions added; field validation and exact-commit CI remain necessary.

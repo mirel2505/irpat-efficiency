@@ -41,6 +41,14 @@ function runPanelTests(source) {
   checks.push(equal(records.length,1,"Recorder excludes invalid, out-of-range and unknown-unit states"));
   checks.push(equal(Math.round(records[0][1]*10)/10,22,"Recorder uses historical unit conversion"));
   checks.push(equal(instance.recorderPoints([{s:"heat",lu:12,a:{current_temperature:21,temperature_unit:"°C"}}],"climate.room",10,40),[[12,21]],"Recorder thermostat actual temperature"));
+  const diagnosticTexts=[];
+  instance.node=(tag,text)=>({tag,text});
+  instance.panelLanguage="ro";
+  instance.qualityAndAdaptiveDetails({append:v=>diagnosticTexts.push(v.text)},
+    {sensor_quality:{r:{flags:["isolated_spike"]}},advice_basis:"adaptive_relative",weather_diagnostics:{daily_difference_c:4.1}},
+    new Map([["r","Living"]]));
+  checks.push(equal(diagnosticTexts.some(v=>v.includes("Living")&&v.includes("3°C")),true,"quality diagnostic visible"));
+  checks.push(equal(diagnosticTexts.some(v=>v.includes("Fără calcul de debit")),true,"adaptive advice is not quantitative"));
   return checks;
 }
 const source=readFileSync(new URL("../custom_components/irpat_efficiency/frontend/panel.js",import.meta.url),"utf8");
