@@ -149,3 +149,30 @@ def summary(reports,now):
                      "diagnostic_statuses":dict(statuses),"recommendations":list(recommendations.values()),
                      "manual_events":sum(len(m["events"]) for r in rows for m in r["hydraulics"].values())}
     return result
+
+
+def hydraulic_history(topology,journal):
+    """Compare every logged snapshot with the last one, without imputing flows."""
+    result=[]
+    for m in topology.get("manifolds",[]):
+        mid=m["id"]
+        rows=sorted((r for r in journal if r.get("manifold_id")==mid and stamp(r) is not None),key=stamp)
+        ids={c["id"]:c for c in topology.get("circuits",[]) if c["manifold_id"]==mid}
+        if not rows:
+            continue
+        latest=rows[-1]
+        comparisons=[]
+        for r in rows[:-1]:
+            values=[]
+            for cid,c in ids.items():
+                old=r.get("flows_lmin",{}).get(cid)
+                now=latest.get("flows_lmin",{}).get(cid)
+                values.append({"id":cid,"position":c["position"],"before":old,"current":now,
+                               "difference":now-old if finite(now) and finite(old) else None})
+            comparisons.append({"id":r.get("id"),"timestamp":r["timestamp"],"phase":r["phase"],"circuits":values,
+                                "confirmed_adjustment":r["phase"] in ("after","adjustment")})
+        result.append({"name":m["name"],"id":mid,"current_at":latest["timestamp"],"current_phase":latest["phase"],
+                       "current":[{"position":c["position"],"value":latest.get("flows_lmin",{}).get(cid)}
+                                  for cid,c in ids.items()],
+                       "total_previous":len(comparisons),"comparisons":comparisons})
+    return result

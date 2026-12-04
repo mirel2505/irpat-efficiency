@@ -24,6 +24,8 @@ class IrpatEfficiencyPanel extends HTMLElement {
     this.setupError = '';
     this.reviewedWindows = new Set();
     this.balanceMessage = '';
+    this.panelLanguage = "ro";
+    try { if(localStorage.getItem("thermelyvo.language")==="en") this.panelLanguage="en"; } catch(e) {}
   }
 
   set hass(value) {
@@ -68,7 +70,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     }
   }
 
-  t(ro, en) { return (this._hass?.language || "").startsWith("ro") ? ro : en; }
+  t(ro, en) { return this.panelLanguage === "en" ? en : ro; }
 
   node(tag, text, cls) {
     const e = document.createElement(tag);
@@ -1369,6 +1371,56 @@ class IrpatEfficiencyPanel extends HTMLElement {
     return box;
   }
 
+  intelligencePanel(entry) {
+    const box=this.node("details",undefined,"card journal");
+    box.append(this.node("summary",this.t("Jurnal inteligent · rapoarte orare","Intelligence journal · hourly reports")));
+    box.append(this.node("p",this.t("Rapoarte salvate fără deschiderea aplicației. Istoric orar: 90 zile. Datele lipsă și debitele manuale nu reprezintă măsurători live.","Reports are saved without opening the app. Hourly history: 90 days. Missing data and manual flows are not live readings."),"muted"));
+    const body=this.node("div");
+    const period=this.node("select");period.setAttribute("aria-label",this.t("Perioada sintezei","Summary period"));
+    for(const [v,ro,en] of [["24h","24 ore","24 hours"],["7d","7 zile","7 days"],["30d","30 zile","30 days"],["all","Tot istoricul reținut","All retained history"]])period.append(new Option(this.t(ro,en),v));
+    const refresh=this.node("button",this.t("Actualizează jurnalul","Refresh journal"));refresh.type="button";
+    const previous=this.node("button",this.t("Rapoarte mai noi","Newer reports"));previous.type="button";previous.disabled=true;
+    const next=this.node("button",this.t("Rapoarte mai vechi","Older reports"));next.type="button";next.disabled=true;
+    const actions=this.node("div");actions.append(period,refresh,previous,next);box.append(actions,body);
+    let data=null,offset=0,loading=false;
+    const format=v=>Number.isFinite(v)?v.toFixed(2):"—";
+    const time=v=>new Date(typeof v==="number"?v*1000:v).toLocaleString(this.panelLanguage==="ro"?"ro-RO":"en-GB");
+    const direction=v=>({increase:this.t("Crește debitul","Increase flow"),decrease:this.t("Redu debitul","Reduce flow"),raise:this.t("Crește turul","Raise supply"),lower:this.t("Redu turul","Lower supply"),hold:this.t("Menține","Hold"),observe:this.t("Monitorizează","Observe")}[v]||this.t("Fără recomandare","No recommendation"));
+    const state=v=>({review_conditions:this.t("Verifică condițiile","Review conditions"),collecting:this.t("Colectare date","Collecting data"),settling:this.t("Stabilizare","Settling"),configure_operation:this.t("Configurează regimul","Configure operation"),configure_rooms:this.t("Configurează camerele","Configure rooms"),configure_outdoor:this.t("Configurează exteriorul","Configure outdoor"),insufficient_data:this.t("Date insuficiente","Insufficient data"),insufficient_block_data:this.t("Date insuficiente pe interval","Insufficient block data"),weather_not_comparable:this.t("Vreme necomparabilă","Weather not comparable"),balance_required:this.t("Echilibrare necesară","Balancing required"),balance_data_required:this.t("Date de echilibru insuficiente","Insufficient balance evidence"),eligible:this.t("Echilibru 24h, verifică turul","24h balance, review supply"),near_targets:this.t("În barem","Within target"),common_not_persistent:this.t("Abaterea comună nu persistă","Common error not persistent"),adjustment_review_required:this.t("Evaluarea reglajului necesară","Adjustment review required")}[v]||this.t("Stare neconfirmată","Unconfirmed status"));
+    const draw=()=>{
+      if(!data)return;
+      body.replaceChildren();
+      if(data.save_failed)body.append(this.node("p",this.t("Ultima salvare a eșuat.","Last save failed."),"status-warm"));
+      const s=data.summary[period.value];
+      body.append(this.node("h3",this.t("Sinteză","Summary")),this.node("p",s.hours+"/"+s.expected_hours+this.t(" ore cu raport · "," hours with report · ")+s.manual_events+this.t(" observații manuale"," manual observations")));
+      for(const r of s.rooms.filter(r=>r.mode===this.displayMode))body.append(this.node("p",r.name+" · "+format(r.mean_c)+" °C · "+(r.within_fraction==null?"—":Math.round(r.within_fraction*100)+"%")+this.t(" în barem · acoperire "," within target · coverage ")+Math.round((r.coverage||0)*100)+"%"));
+      body.append(this.node("h3",this.t("Recomandări distincte","Distinct recommendations")));
+      for(const r of s.recommendations)body.append(this.node("p",(r.room||r.zone)+" · "+direction(r.direction)+" · "+r.hours+this.t(" rapoarte · ultima: "," reports · last: ")+time(r.last)));
+      if(!s.recommendations.length)body.append(this.node("p",this.t("Nu există recomandări salvate în perioada selectată.","No saved recommendations in selected period.")));
+      body.append(this.node("h3",this.t("Istoric orar","Hourly history")));
+      for(const r of data.reports){
+        const d=this.node("details",undefined,"journal-record");
+        d.append(this.node("summary",time(r.start)+" — "+r.sample_count+"/12 "+this.t("eșantioane","samples")));
+        if(r.configuration_changed)d.append(this.node("p",this.t("Configurație schimbată în această oră; analiza este parțială.","Configuration changed this hour; analysis is partial.")));
+        for(const v of Object.values(r.rooms)){const x=v[this.displayMode];d.append(this.node("p",v.name+" · "+format(x.mean)+" °C · "+x.count+"/12 · "+(x.within==null?"—":x.within)+this.t(" în barem"," within target")));}
+        d.append(this.node("p",this.t("Exterior: ","Outdoor: ")+format(r.outdoor.mean)+" °C"));
+        for(const x of r.telemetry){const val=x.numeric.count?format(x.numeric.mean)+" "+(x.unit||"")+" · "+x.numeric.count+"/12":x.on||x.off?this.t("pornit/oprit ","on/off ")+x.on+"/"+x.off:"—";d.append(this.node("p",x.owner+" · "+({supply_temperature:this.t("Tur","Supply"),return_temperature:this.t("Retur","Return"),flow:this.t("Debit","Flow"),electrical_power:this.t("Putere electrică","Electric power"),electrical_energy:this.t("Index energie","Energy counter"),thermal_power:this.t("Putere termică","Thermal power"),thermal_energy:this.t("Index termic","Thermal counter"),humidity:this.t("Umiditate","Humidity"),surface_temperature:this.t("Suprafață","Surface"),pressure:this.t("Presiune","Pressure"),compressor:this.t("Compresor","Compressor"),defrost:this.t("Degivrare","Defrost"),burner:this.t("Arzător","Burner"),pump:this.t("Pompă","Pump")}[x.role]||this.t("Senzor","Sensor"))+" · "+val));}
+        for(const v of Object.values(r.source_modes)){const labels={heating:this.t("Încălzire","Heating"),cooling:this.t("Răcire","Cooling"),dhw:this.t("Apă caldă","DHW"),standby:this.t("Așteptare","Standby"),defrost:this.t("Degivrare","Defrost"),off:this.t("Oprit","Off"),unknown:this.t("Necunoscut","Unknown")};d.append(this.node("p",v.name+" · "+Object.entries(v.samples).map(([m,n])=>(labels[m]||labels.unknown)+": "+n).join(" · ")));}
+        for(const v of Object.values(r.source_metrics))d.append(this.node("p",v.name+" · ΔT "+format(v.delta_t_c.mean)+" °C · "+this.t("Raport termic/electric ","Heat/electric ratio ")+format(v.signed_power_ratio.mean)));
+        for(const v of Object.values(r.hydraulics))d.append(this.node("p",v.name+" · "+(v.last_manual?this.t("Ultima citire manuală: ","Last manual reading: ")+time(v.last_manual.timestamp):this.t("Fără citire manuală","No manual reading"))+" · "+v.events.length+this.t(" înregistrări"," records")));
+        for(const a of Object.values(r.diagnostics)){d.append(this.node("p",a.name+" · "+state(a.status)+(a.curve_gate?" · "+state(a.curve_gate):"")+(a.supply_direction?" · "+direction(a.supply_direction):"")));for(const [rid,v] of Object.entries(a.rooms))d.append(this.node("p",(r.rooms[rid]?.name||this.t("Cameră","Room"))+" · "+direction(v.direction)));if(a.adjustment_effect.status)d.append(this.node("p",this.t("Evaluarea reglajului: ","Adjustment evaluation: ")+({observed_effect:this.t("Efect observat","Observed effect"),awaiting_effect:this.t("În monitorizare","Monitoring"),no_adjustment:this.t("Fără reglaj","No adjustment")}[a.adjustment_effect.status]||this.t("Rezultat neconfirmat","Unconfirmed result"))));}
+        body.append(d);
+      }
+      body.append(this.node("h3",this.t("Comparații debite · actual față de toate observațiile","Flow comparisons · current versus all observations")));
+      for(const m of data.flow_history||[]){const d=this.node("details",undefined,"journal-record");d.append(this.node("summary",m.name+" · "+m.total_previous+this.t(" observații anterioare"," earlier observations")));d.append(this.node("p",this.t("Referința actuală manuală: ","Current manual reference: ")+time(m.current_at)));d.append(this.node("p",m.current.map(c=>"#"+c.position+": "+format(c.value)+" l/min").join(" · ")));for(const r of [...m.comparisons].reverse()){const row=this.node("details",undefined,"journal-record");row.append(this.node("summary",time(r.timestamp)+(r.confirmed_adjustment?this.t(" · reglaj confirmat"," · confirmed adjustment"):this.t(" · observație"," · observation"))));for(const c of r.circuits)row.append(this.node("p","#"+c.position+" · "+format(c.before)+" → "+format(c.current)+" l/min · Δ "+format(c.difference)));d.append(row);}body.append(d);}
+      previous.disabled=offset===0;next.disabled=data.next_offset==null;
+    };
+    const load=async()=>{if(loading||!this._hass)return;loading=true;refresh.disabled=true;body.replaceChildren(this.node("p",this.t("Se încarcă…","Loading…")));try{data=await this._hass.callWS({type:"irpat_efficiency/intelligence",entry_id:entry.entry_id,offset});if(box.isConnected)draw();}catch(e){if(box.isConnected)body.replaceChildren(this.node("p",this.t("Jurnalul nu a putut fi încărcat.","Could not load journal.")));}finally{loading=false;refresh.disabled=false;}};
+    box.addEventListener("toggle",()=>{if(box.open&&!data)load();});refresh.addEventListener("click",()=>{offset=0;load();});period.addEventListener("change",draw);
+    previous.addEventListener("click",()=>{offset=Math.max(0,offset-24);load();});next.addEventListener("click",()=>{if(data?.next_offset!=null){offset=data.next_offset;load();}});
+    return box;
+  }
+
   balancePanel(entry) {
     const box=this.node("section",undefined,"card advice-card");
     const head=this.node("div",undefined,"hero-heading");head.append(this.icon("target"),this.node("h2",this.t("Următorul pas","Next step")));box.append(head);
@@ -1388,21 +1440,22 @@ class IrpatEfficiencyPanel extends HTMLElement {
       }
       if(a.status!=="review_conditions"){zone.append(this.node("p",labels[a.status]||a.status));box.append(zone);continue;}
       const key=entry.entry_id+":"+entry.revision+":"+id+":"+a.window_end+":"+JSON.stringify(a.rooms);
-      zone.append(this.node("p",this.t("Analiză: 48 h · exterior ","Analysis: 48 h · outdoor ")+a.outdoor_means_c.map(v=>v.toFixed(1)+"°C").join(" / ")+" · "+Math.round(a.coverage*100)+"%"));
+      zone.append(this.node("p",this.t("Analiză: ","Analysis: ")+(a.hours||48)+this.t(" h · exterior "," h · outdoor ")+a.outdoor_means_c.map(v=>v.toFixed(1)+"°C").join(" / ")+" · "+Math.round(a.coverage*100)+"%"));
       if(a.curve_gate==="common_not_persistent")zone.append(this.node("p",this.t("Meteoreglare în așteptare: abaterea comună nu persistă pe parcursul zilelor.","Weather curve pending: common error does not persist across the days."),"muted"));
       if(a.curve_gate==="adjustment_review_required")zone.append(this.node("p",this.t("Meteoreglare blocată până la evaluarea reglajului anterior.","Weather curve blocked until the prior adjustment is evaluated."),"muted"));
       if(a.curve_gate==="balance_required")zone.append(this.node("p",this.t("Meteoreglare blocată: echilibrează mai întâi toate încăperile alimentate de sursă.","Weather curve blocked: balance all rooms served by the source first."),"muted"));
       else if(a.curve_gate==="settling"||a.curve_gate==="balance_data_required")zone.append(this.node("p",this.t("Meteoreglare în așteptare: stabilizare sau date complete pentru toate zonele sursei.","Weather curve pending: settling or complete data for all source zones."),"muted"));
       if(!this.reviewedWindows.has(key)){
-        const review=this.node("label",this.t("Confirm că în aceste 48 h a funcționat încălzirea normal, fără reglaje neînregistrate, ferestre deschise prelungit sau aporturi neobișnuite de căldură.","I confirm normal heating during these 48 h, without unlogged adjustments, prolonged open windows or unusual heat gains."));
+        const review=this.node("label",this.t("Confirm că în intervalul analizat a funcționat încălzirea normal, fără reglaje neînregistrate, ferestre deschise prelungit sau aporturi neobișnuite de căldură.","I confirm normal heating during this interval, without unlogged adjustments, prolonged open windows or unusual heat gains."));
         const cb=this.node("input");cb.type="checkbox";review.prepend(cb);zone.append(review);
         const b=this.setupButton(zone,this.t("Verifică recomandările","Review suggestions"),()=>{if(cb.checked){this.reviewedWindows.add(key);this.render();}});b.disabled=true;cb.addEventListener("change",()=>{b.disabled=!cb.checked;});
       }else{
-        if(a.common_direction)zone.append(this.node("p",this.t("Echilibru relativ confirmat; abatere comună: analizează curba meteo sau temperatura de tur.","Relative balance confirmed; common error: review the weather curve or supply temperature."),"muted"));
+        if(a.common_direction)zone.append(this.node("p",a.common_supply_direction==="raise"?this.t("Echilibru relativ de 24 h; verifică o creștere a temperaturii de tur sau a curbei meteo.","24 h relative balance; review raising supply temperature or weather curve."):a.common_supply_direction==="lower"?this.t("Echilibru relativ de 24 h; verifică o reducere a temperaturii de tur sau a curbei meteo.","24 h relative balance; review lowering supply temperature or weather curve."):this.t("Analizează temperatura de tur.","Review supply temperature."),"muted"));
         const desc={decrease:this.t("Verifică o mică reducere a debitului","Review a small flow reduction"),increase:this.t("Verifică o mică creștere a debitului","Review a small flow increase"),hold:this.t("Menține reglajul","Keep adjustment"),observe:this.t("Continuă monitorizarea","Continue monitoring")};
         for(const [rid,r] of Object.entries(a.rooms)){
           const line=this.node("div",undefined,"advice-line");line.append(this.icon(r.direction==="increase"?"up":r.direction==="decrease"?"down":r.direction==="hold"?"check":"clock"));
           const text=this.node("div");text.append(this.node("strong",names.get(rid)||rid),this.node("p",desc[r.direction]+" · "+(r.mean_error_c>0?"+":"")+r.mean_error_c.toFixed(2)+" °C"));
+          if(Number.isFinite(r.relative_error_c))text.append(this.node("small",this.t("Abatere relativă: ","Relative error: ")+r.relative_error_c.toFixed(2)+" °C","muted"));
           const locations=r.circuits.map(c=>(entry.topology.manifolds.find(m=>m.id===c.manifold_id)?.name||"")+" #"+c.position);
           text.append(this.node("small",locations.join(" · "),"muted"));
           if(r.supporting_blocks_per_day)text.append(this.node("small",this.t("Intervale de 6 h care susțin direcția: ","Six-hour blocks supporting direction: ")+r.supporting_blocks_per_day.map(n=>n+"/4").join(" · "),"muted"));
@@ -2257,6 +2310,9 @@ class IrpatEfficiencyPanel extends HTMLElement {
     if(this.setup){refresh.disabled=true;this.renderSetup(main);root.append(main);return;}
     if(this.setupError)main.append(this.node("p",this.setupError,"status-warm"));
     const controls=this.node("div",undefined,"dashboard-controls");main.append(controls);
+    const lang=this.node("button",this.panelLanguage==="ro"?"English":"Română");lang.type="button";
+    lang.setAttribute("aria-label",this.t("Schimbă limba","Change language"));
+    lang.addEventListener("click",()=>{if(!this.confirmDiscard())return;this.panelLanguage=this.panelLanguage==="ro"?"en":"ro";try{localStorage.setItem("thermelyvo.language",this.panelLanguage);}catch(e){}this.render();});controls.append(lang);
     const demoButton=this.node("button",this.t("Explorează demo","Explore demo"));demoButton.type="button";demoButton.disabled=this.busy||this.setupBusy||this.journalSaving;demoButton.addEventListener("click",()=>this.startDemo());controls.append(demoButton);
     if(!this.entries.length){
       const link=this.node("a",this.t("Adaugă integrarea","Add integration"),"action");link.href="/config/integrations";main.append(link);
@@ -2312,7 +2368,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         continue;
       }
       if(this.dashboardPage==="analysis"){
-        main.append(this.liveDiagnostics(entry),this.defrostHistory(entry),this.modeHistory(entry),this.alertSettings(entry));
+        main.append(this.intelligencePanel(entry),this.liveDiagnostics(entry),this.defrostHistory(entry),this.modeHistory(entry),this.alertSettings(entry));
         if(this.viewMode==="expert")main.append(grid,this.thermalDiagnostics(entry),this.weatherObservations(entry),this.inertiaReview(entry),this.buildingReports(entry),this.exportData(entry),this.configurationBackup(entry));
         else main.append(this.node("p",this.t("Activează Expert pentru analiza curbei meteo, inerției, rapoarte și export.","Select Expert for weather curve, inertia, reports and export."),"page-intro"));
         continue;

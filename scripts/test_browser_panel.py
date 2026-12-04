@@ -121,6 +121,7 @@ def run_case(browser, language, width, dark):
     page.route("http://irpat.test/**", lambda route: route.fulfill(
         content_type="text/html", body="<html><body style='margin:0'></body></html>"))
     page.goto("http://irpat.test/")
+    page.evaluate("(lang)=>localStorage.setItem('thermelyvo.language',lang)",language)
     page.add_style_tag(content=":root{--primary-text-color:" + ("#eee" if dark else "#222") +
                        ";--primary-background-color:" + ("#171717" if dark else "#fafafa") +
                        ";--card-background-color:" + ("#252525" if dark else "#fff") +
@@ -364,6 +365,7 @@ def capture_documentation(browser):
     page.route("http://irpat.test/**", lambda route: route.fulfill(content_type="text/html",
         body="<html><body style='margin:0;background:#171d26'></body></html>"))
     page.goto("http://irpat.test/")
+    page.evaluate("()=>localStorage.setItem('thermelyvo.language','en')")
     page.add_style_tag(content=":root{--primary-text-color:#e8eef5;--primary-background-color:#171d26;--card-background-color:#222b37;--secondary-text-color:#aebdce;--secondary-background-color:#8882;--divider-color:#8886;--primary-color:#299dc6;--text-primary-color:#fff;font-family:Arial,sans-serif}")
     page.add_script_tag(path=str(PANEL))
     page.evaluate(MOCK, {"entry": entry, "language": "en"})

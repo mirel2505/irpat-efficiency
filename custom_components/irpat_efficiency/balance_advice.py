@@ -9,7 +9,8 @@ from statistics import mean
 from .calculations import balancing_capability
 from .adjustment_effect import latest_effect, apply_effect_guard
 from .adjustment_memory import effect_token, enrich_effect, learning_summary
-from .curve_gate import gate, coupled_zones, group_inputs
+from .curve_gate import gate, coupled_zones
+from .weather_history import daily_observations
 from .thermal_balance import analyze_zone
 from .topology import temperature_conflicts
 from .weather_history import valid
@@ -78,12 +79,21 @@ def recommendations(topology, series, now, journal, since, reviews=()):
         row["curve_gate"] = gate_status
         if gate_status in ("eligible", "near_targets") and not any(
                 x["phase"] in ("before","after","adjustment") for x in observations):
-            if not valid(since) or since > start or row.get("earliest_review_at", 0) > end:
-                row.update(status="review_conditions", hours=24, window_start=end-DAY, balance_hours=24)
-                if gate_status == "eligible":
-                    row["common_direction"] = "review_supply"
-                    row["common_supply_direction"] = "lower" if sign > 0 else "raise"
-                continue
+            day = daily_observations(group_rooms, series, series.get("__outdoor__",{}), end,
+                                     since=since, days=1)[0]
+            row.update(status="review_conditions", hours=24, window_start=end-DAY, balance_hours=24,
+                       coverage=day["coverage"], outdoor_means_c=[day["outdoor_c"]],
+                       common_errors_c=[day["common_error_c"]])
+            for rid in ids:
+                error=day["room_errors_c"][rid]
+                row["rooms"][rid]={"direction":"hold" if gate_status=="near_targets" else "observe",
+                    "mean_error_c":error,"relative_error_c":error-day["common_error_c"],
+                    "circuits":[dict(id=c["id"],position=c["position"],manifold_id=c["manifold_id"])
+                                for c in circuits if c["room_id"]==rid]}
+            if gate_status == "eligible":
+                row["common_direction"] = "review_supply"
+                row["common_supply_direction"] = "lower" if sign > 0 else "raise"
+            continue
         if not valid(since) or since > start:
             continue
         if row.get("earliest_review_at", 0) > end:

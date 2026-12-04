@@ -776,7 +776,10 @@ def ws_intelligence(hass, connection, msg):
     if monitor is None or msg["entry_id"] not in runtime.get("active_entries",set()):
         connection.send_error(msg["id"],"invalid_reference","No active installation")
         return
-    connection.send_result(msg["id"],monitor.overview(dt_util.utcnow().timestamp(),msg["offset"]))
+    entry=hass.config_entries.async_get_entry(msg["entry_id"])
+    journal=runtime["journals"][msg["entry_id"]]
+    connection.send_result(msg["id"],monitor.overview(dt_util.utcnow().timestamp(),msg["offset"],
+        topology=entry.options.get("topology",empty_topology()),journal=journal.entries))
 
 
 async def async_register(hass):

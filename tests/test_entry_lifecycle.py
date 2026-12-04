@@ -21,6 +21,7 @@ class EntryLifecycleTests(unittest.IsolatedAsyncioTestCase):
             ('defrost_monitor','DefrostMonitor','defrost_monitors'),
             ('energy_monitor','EnergyMonitor','energy_monitors'),
             ('mode_monitor','ModeMonitor','mode_monitors'),
+            ('intelligence_monitor','IntelligenceMonitor','intelligence_monitors'),
         )
         modules = {name:ModuleType(name) for name in ('homeassistant','homeassistant.helpers','homeassistant.helpers.storage')}
         modules['homeassistant.helpers.storage'].Store = lambda *args: object()
@@ -89,5 +90,5 @@ class EntryLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await integration.async_unload_entry(self.hass,self.entry))
         self.assertTrue(await integration.async_setup_entry(self.hass,self.entry))
         self.assertTrue(await integration.async_unload_entry(self.hass,self.entry))
-        self.assertEqual(sum(action=='start' for action,_ in self.calls),14)
-        self.assertEqual(sum(action=='stop' for action,_ in self.calls),14)
+        self.assertEqual(sum(action=='start' for action,_ in self.calls),16)
+        self.assertEqual(sum(action=='stop' for action,_ in self.calls),16)

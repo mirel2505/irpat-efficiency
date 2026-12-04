@@ -3,7 +3,7 @@ from copy import deepcopy
 from homeassistant.helpers.storage import Store
 from .storage_identity import storage_key
 from .const import DOMAIN
-from .intelligence import HOUR,SLOT,RETENTION,append_report,make_report,summary
+from .intelligence import HOUR,SLOT,RETENTION,append_report,make_report,summary,hydraulic_history
 from .hybrid_evidence import read_modes
 from .telemetry_reader import read_telemetry
 from .live_diagnostics import live_diagnostics
@@ -68,13 +68,14 @@ class IntelligenceMonitor:
             "modes":read_modes(self.hass,topology,stamp),
             "metrics":live_diagnostics(topology,telemetry,rooms,stamp)["sources"]}
 
-    def overview(self,now,offset=0,limit=24):
+    def overview(self,now,offset=0,limit=24,topology=None,journal=()):
         end=int(now)//HOUR*HOUR
         rows=[r for r in reversed(self.reports) if end-RETENTION*HOUR<=r["start"]<end]
         return {"reports":deepcopy(rows[offset:offset+limit]),"total":len(rows),
                 "next_offset":offset+limit if offset+limit<len(rows) else None,
                 "summary":summary(rows[::-1],now),"retention_days":90,
-                "save_failed":self.save_failed,"partial_hour_saved":False}
+                "save_failed":self.save_failed,"partial_hour_saved":False,
+                "flow_history":hydraulic_history(topology,journal) if topology is not None else []}
 
     async def async_close(self):
         self.closed=True
