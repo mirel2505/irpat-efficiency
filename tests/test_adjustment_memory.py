@@ -25,7 +25,7 @@ class MemoryTests(unittest.TestCase):
                 make_review(e, token=token, decision="keep", confirmed=confirmed, epoch=0, now=200)
 
     def test_retained_when_samples_expire_same_epoch(self):
-        e = effect()
+        e = dict(effect(),evaluation_basis="relative_to_other_rooms")
         missing = {"status": "insufficient_effect_history", "snapshot_id": "a"}
         self.assertEqual(enrich_effect(missing, [review(e)], 0)["saved_review"]["decision"], "keep")
         self.assertEqual(enrich_effect(missing, [review(e)], 1), missing)
@@ -82,3 +82,10 @@ class DurableMemoryTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "adjustment_changed"):
             await self.journal.async_review(lambda entries: effect("new"), snapshot_id="a",
                 token=effect_token(effect()), decision="keep", confirmed=True, epoch=0, now=200)
+
+    async def test_old_review_preserved_new_basis_review_allowed(self):
+        await self.save()
+        await self.save(dict(effect(),evaluation_basis="relative_to_other_rooms"))
+        self.assertEqual(len(self.journal.reviews),2)
+        with self.assertRaisesRegex(ValueError,"already_reviewed"):
+            await self.save(dict(effect(),evaluation_basis="relative_to_other_rooms"))

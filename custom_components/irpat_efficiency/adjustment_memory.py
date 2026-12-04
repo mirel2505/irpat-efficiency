@@ -31,6 +31,11 @@ def enrich_effect(effect, reviews, epoch):
     if not matching or effect.get("status") not in ("observed_effect", "insufficient_effect_history"):
         return effect
     saved = matching[-1]
+    if effect.get("evaluation_basis")=="relative_to_other_rooms" and saved["effect"].get("evaluation_basis")!="relative_to_other_rooms":
+        # Old absolute-error review remains historical; the relative rule may be reviewed anew.
+        return effect
+    if effect["status"]=="insufficient_effect_history" and saved["effect"].get("evaluation_basis")!="relative_to_other_rooms":
+        return {**effect,"legacy_review":True}
     if effect["status"] == "observed_effect" and effect_token(effect) != effect_token(saved["effect"]):
         # A corrected/recomputed observation is not the same evidence.
         return {**effect, "status": "review_evidence_changed"}
@@ -38,12 +43,13 @@ def enrich_effect(effect, reviews, epoch):
         "decision": saved["decision"], "reviewed_at": saved["reviewed_at"]}}
 
 
-def learning_summary(reviews, epoch, circuit_id, direction, outdoor_c):
+def learning_summary(reviews, epoch, circuit_id, direction, outdoor_c, *, relative_only=False):
     if direction not in ("increase", "decrease") or not valid(outdoor_c):
         return None
     candidates = [r for r in reviews if r.get("epoch") == epoch
                   and r.get("circuit_id") == circuit_id and r.get("manual_review") is True
                   and r.get("effect", {}).get("flow_direction") == direction
+                  and (not relative_only or r["effect"].get("evaluation_basis")=="relative_to_other_rooms")
                   and valid(r["effect"].get("outdoor_after_c"))
                   and abs(r["effect"]["outdoor_after_c"] - outdoor_c) <= 1.5]
     if not candidates:

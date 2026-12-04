@@ -112,6 +112,7 @@ def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
         e = review.get("effect", {})
         if (review.get("epoch") != epoch or review.get("circuit_id") != cid
                 or review.get("manual_review") is not True or e.get("flow_direction") != direction
+                or e.get("evaluation_basis")!="relative_to_other_rooms"
                 or not valid(e.get("outdoor_after_c")) or abs(e["outdoor_after_c"]-outdoor[-1]) > 1.5):
             continue
         if hybrid and e.get("source_id") != source["id"]:

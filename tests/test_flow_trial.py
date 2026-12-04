@@ -20,7 +20,7 @@ class FlowTrialTests(unittest.TestCase):
                    "flows_lmin": {"a": 2., "b": 8.}, "manifold_total_lmin": 10.}]
         self.s = [{"group": "sources", "owner_id": "s", "role": "flow", "unit": "m³/h",
                    "value": .6, "status": "reported", "timestamp": self.now-30}]
-        effect = {"flow_direction": "decrease", "outdoor_after_c": 5, "outcome": "improved",
+        effect = {"evaluation_basis":"relative_to_other_rooms","flow_direction": "decrease", "outdoor_after_c": 5, "outcome": "improved",
                   "flow": {"before_lmin": 2.1, "difference_lmin": -.2},
                   "normalized_changes": {"a": {"before_lmin": 2.1}, "b": {"before_lmin": 7.9}},
                   "relative_response_c": -.3}

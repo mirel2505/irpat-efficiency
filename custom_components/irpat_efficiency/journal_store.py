@@ -48,9 +48,9 @@ class HydraulicJournal:
         async with self.lock:
             if self.closed:
                 raise ValueError("journal_closed")
-            if any(r["snapshot_id"] == snapshot_id for r in self.reviews):
-                raise ValueError("adjustment_already_reviewed")
             effect = evaluate(self.entries)
+            if any(r["snapshot_id"] == snapshot_id and r["effect"].get("evaluation_basis")==effect.get("evaluation_basis") for r in self.reviews):
+                raise ValueError("adjustment_already_reviewed")
             if effect.get("snapshot_id") != snapshot_id:
                 raise ValueError("adjustment_changed")
             record = make_review(effect, token=token, decision=decision,
