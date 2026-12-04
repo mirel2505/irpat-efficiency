@@ -4,6 +4,7 @@ from .calculations import balancing_capability
 from .topology import temperature_conflicts
 from .weather_history import daily_observations, valid, DAY, SLOT
 from statistics import mean
+from .flow_observations import intervention_events
 
 TOLERANCE = 0.3
 EPS = 1e-9
@@ -56,8 +57,7 @@ def group_inputs(topology, zone_id, journal):
             or not topology.get("outdoor_entity_id")):
         return None, None
     relevant = [j for j in journal if mids.get(j["manifold_id"]) in zones]
-    stamps = [datetime.fromisoformat(j["timestamp"]).timestamp() for j in relevant
-              if j["phase"] in ("before", "after", "adjustment")]
+    stamps = [datetime.fromisoformat(j["timestamp"]).timestamp() for j in intervention_events(relevant)]
     for mid in {j["manifold_id"] for j in relevant}:
         stamps.append(min(datetime.fromisoformat(j["timestamp"]).timestamp()
                           for j in relevant if j["manifold_id"] == mid))
@@ -100,7 +100,9 @@ def balanced_hours(rooms, series, start, end):
             if any(abs(v-common)>TOLERANCE+EPS for v in e):
                 return "balance_required", []
             errors.append(e)
-        hours.append({"coverage":len(keys)/12, "errors":[mean(e[i] for e in errors) for i in range(len(ids))],
+        means=[mean(e[i] for e in errors) for i in range(len(ids))]
+        hours.append({"coverage":len(keys)/12,"errors":means,
+                      "common":sum(v*w for v,w in zip(means,weights))/sum(weights),
                       "outdoor":mean(outdoor[k] for k in keys)})
     return "observed", hours
 
@@ -111,11 +113,7 @@ def gate(topology, series, journal, zone_id, now, since):
         return "balance_data_required", None, rooms, last
     end = int(now) // SLOT * SLOT
     start = end - DAY
-    mids = {m["id"]: m["zone_id"] for m in topology["manifolds"]}
-    changes = [datetime.fromisoformat(j["timestamp"]).timestamp() for j in journal
-               if mids.get(j["manifold_id"]) in coupled_zones(topology, zone_id)
-               and j["phase"] in ("before","after","adjustment")]
-    if (last is not None and last > start) or (changes and max(changes) > end-SETTLING):
+    if last is not None and last > start:
         return "settling", None, rooms, last
     if since > start:
         return "balance_data_required", None, rooms, last
@@ -124,9 +122,9 @@ def gate(topology, series, journal, zone_id, now, since):
         return status, None, rooms, last
     if max(h["outdoor"] for h in hours) >= min(r["target_c"] for r in rooms)-3:
         return "weather_not_comparable", None, rooms, last
-    if all(all(e>TOLERANCE+EPS for e in h["errors"]) for h in hours):
+    if all(h["common"]>TOLERANCE+EPS for h in hours):
         return "eligible", 1, rooms, last
-    if all(all(e<-TOLERANCE-EPS for e in h["errors"]) for h in hours):
+    if all(h["common"]<-TOLERANCE-EPS for h in hours):
         return "eligible", -1, rooms, last
     if all(all(abs(e)<=TOLERANCE+EPS for e in h["errors"]) for h in hours):
         return "near_targets", None, rooms, last

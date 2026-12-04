@@ -35,4 +35,9 @@ class CurveGateTests(unittest.TestCase):
     def test_adjustment_settles(self):
         n=len(self.keys)
         j=[{"manifold_id":self.m,"phase":"adjustment","timestamp":"1970-01-02T00:00:00+00:00"}]
+        self.assertEqual(self.check([21]*n,[23]*n,j),("eligible",-1))
+        j[0]["timestamp"]="1970-01-02T01:00:00+00:00"
         self.assertEqual(self.check([21]*n,[23]*n,j),("settling",None))
+    def test_common_offset_even_when_one_room_within_target(self):
+        n=len(self.keys)
+        self.assertEqual(self.check([21.8]*n,[23.3]*n),("eligible",-1))

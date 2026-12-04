@@ -4,6 +4,7 @@ from datetime import datetime
 from .calculations import balancing_capability
 from .climate_curve import diagnose_curve, finite
 from .curve_gate import gate, balanced_day, balanced_hours, SETTLING
+from .flow_observations import intervention_events
 from .inertia import cooling_drift
 from .topology import temperature_conflicts
 from .weather_history import daily_observations
@@ -53,8 +54,8 @@ def review_curve(topology, series, journal, zone_id, end, starts, *, now, since,
     if not set(starts) <= rows.keys():
         raise ValueError('incompatible_history')
     mids = {m['id'] for m in topology['manifolds'] if m['zone_id'] == zone_id}
-    adjustments = [datetime.fromisoformat(s['timestamp']).timestamp() for s in journal
-                   if s['manifold_id'] in mids and s['phase'] in ('before', 'after', 'adjustment')]
+    adjustments = [datetime.fromisoformat(s['timestamp']).timestamp()
+                   for s in intervention_events([j for j in journal if j['manifold_id'] in mids])]
     # Do not use data preceding or spanning the latest logged intervention.
     if adjustments and min(starts) < max(adjustments):
         raise ValueError('adjustment_since_observation')

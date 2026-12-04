@@ -88,7 +88,7 @@ def make_report(topology,epoch,start,samples,journal,advice,*,configuration_chan
     diagnostics={}
     for zid,a in advice.items():
         diagnostics[zid]={"name":a["name"],"status":a["status"],"curve_gate":a.get("curve_gate"),
-             "supply_direction":a.get("common_supply_direction"),"balance_hours":a.get("balance_hours"),
+             "supply_direction":a.get("common_supply_direction") or a.get("supply_candidate"),"supply_pending_adjustment":a.get("supply_pending_adjustment",False),"balance_hours":a.get("balance_hours"),
              "rooms":{rid:{k:deepcopy(v[k]) for k in ("direction","mean_error_c","relative_error_c","learning","effect_guard") if k in v}
                       for rid,v in a.get("rooms",{}).items()},
              "adjustment_effect":{k:deepcopy(v) for k,v in a.get("adjustment_effect",{}).items()
@@ -132,7 +132,7 @@ def summary(reports,now):
                 statuses[a["status"]]+=1
                 items=[(rid,v["direction"]) for rid,v in a["rooms"].items() if v["direction"] in ("increase","decrease")]
                 if a["supply_direction"]:
-                    items.append(("",a["supply_direction"]))
+                    items.append(("",a["supply_direction"]+("_pending" if a.get("supply_pending_adjustment") else "")))
                 for rid,direction in items:
                     k=(zid,rid,direction,r["epoch"])
                     v=recommendations.setdefault(k,{"zone":a["name"],"room":r["rooms"].get(rid,{}).get("name"),

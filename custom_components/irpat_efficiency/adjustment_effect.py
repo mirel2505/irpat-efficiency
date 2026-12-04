@@ -7,6 +7,7 @@ from datetime import datetime
 from statistics import mean
 
 from .curve_gate import coupled_zones
+from .flow_observations import intervention_events
 from .journal import compare_snapshots
 from .hybrid_evidence import window_source
 from .weather_history import DAY, SLOT, valid
@@ -57,8 +58,7 @@ def latest_effect(topology, series, now, journal, since, zone_id, rooms):
                 if mids.get(row.get("manifold_id")) in zones]
     if any(stamp is None or stamp > now for _, stamp in relevant):
         return result("invalid_journal")
-    events = sorted(((row, stamp) for row, stamp in relevant
-                     if row.get("phase") in ("before", "after", "adjustment")),
+    events = sorted(((row,_stamp(row)) for row in intervention_events([r for r,_ in relevant])),
                     key=lambda pair: pair[1])
     if not events:
         return result("no_adjustment")
@@ -66,6 +66,8 @@ def latest_effect(topology, series, now, journal, since, zone_id, rooms):
     pending_until = (int(at)//SLOT+1)*SLOT + SETTLE + DAY
     context = {"snapshot_id": after.get("id"), "pending_until": pending_until,
                "group_pending": now < pending_until}
+    if after.get("phase")=="unconfirmed_flow_change":
+        return result("unconfirmed_flow_change", **context)
     if after.get("phase") not in ("after", "adjustment"):
         return result("unfinished_adjustment", **context)
     if mids.get(after["manifold_id"]) != zone_id:

@@ -11,6 +11,7 @@ from .adjustment_effect import latest_effect, apply_effect_guard
 from .adjustment_memory import effect_token, enrich_effect, learning_summary
 from .curve_gate import gate, coupled_zones
 from .weather_history import daily_observations
+from .flow_observations import intervention_events
 from .thermal_balance import analyze_zone
 from .topology import temperature_conflicts
 from .weather_history import valid
@@ -41,8 +42,8 @@ def recommendations(topology, series, now, journal, since, reviews=()):
         # A physical change on a shared source may alter all connected loops.
         group = coupled_zones(topology, zid)
         observations = [x for x in journal if mids.get(x["manifold_id"]) in group]
-        changes = [datetime.fromisoformat(x["timestamp"]).timestamp() for x in observations
-                   if x["phase"] in ("before", "after", "adjustment")]
+        interventions = intervention_events(observations)
+        changes = [datetime.fromisoformat(x["timestamp"]).timestamp() for x in interventions]
         # First recorded setting per distributor starts a baseline; subsequent
         # ordinary readings do not reset the adjustment window.
         for mid in {x["manifold_id"] for x in observations}:
@@ -77,8 +78,14 @@ def recommendations(topology, series, now, journal, since, reviews=()):
             continue
         gate_status, sign, group_rooms, _ = gate(topology, series, journal, zid, now, since)
         row["curve_gate"] = gate_status
-        if gate_status in ("eligible", "near_targets") and not any(
-                x["phase"] in ("before","after","adjustment") for x in observations):
+        if gate_status in ("eligible","near_targets"):
+            row["balance_hours"] = 24
+            if gate_status=="eligible":
+                row["supply_candidate"]="lower" if sign>0 else "raise"
+                if interventions:
+                    latest=max(datetime.fromisoformat(x["timestamp"]).timestamp() for x in interventions)
+                    row["supply_pending_adjustment"]=now < (int(latest)//SLOT+1)*SLOT+3*DAY
+        if gate_status in ("eligible", "near_targets") and not interventions:
             day = daily_observations(group_rooms, series, series.get("__outdoor__",{}), end,
                                      since=since, days=1)[0]
             row.update(status="review_conditions", hours=24, window_start=end-DAY, balance_hours=24,
@@ -177,8 +184,10 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                 if summary:
                     room["learning"] = summary
         gate_status, sign, _, _ = gate(topology, series, journal, zid, now, since)
-        if effect.get("group_pending") or effect["status"] == "awaiting_effect" or any(r.get("effect_guard") for r in row["rooms"].values()):
+        if effect.get("group_pending") or effect["status"] == "awaiting_effect" or (effect["status"]=="observed_effect" and not effect.get("saved_review")) or any(r.get("effect_guard") for r in row["rooms"].values()):
             gate_status = "adjustment_review_required"
+            if row.get("supply_candidate"):
+                row["supply_pending_adjustment"]=True
         row["curve_gate"] = gate_status
         if gate_status in ("eligible","near_targets"):
             row["balance_hours"] = 24
