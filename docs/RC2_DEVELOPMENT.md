@@ -16,3 +16,5 @@ Base: public RC1, commit 67a23cac5869a07368cf28ed8b1ae68ba3542fd1. Development o
 - Aggregate quality flags: isolated ≥3°C spike returning within 0.5°C; exact flatline 24h while outdoors and another room vary; ≥6°C room excursion in six hours with comparatively stable peers. Suspicions, not physical fault attribution. Suspicious windows block advice and training; raw history unchanged. No individual sensor-level attribution or automatic correction.
 - Detailed diagnostic fields are persisted in new hourly reports, with no backfill or history rewrite. HA Control direct journal access remains unavailable.
 - Nine additional unit tests and two JS assertions added; field validation and exact-commit CI remain necessary.
+
+Audit: intermediate calculation CI exposed overlapping isolated-spike and large-excursion flags, plus a reversal fixture inadvertently simulating a flat sensor. Excursion screening now trims the outer 5% of each six-hour block; the reversal fixture varies both sensors. The original spike and missing-neighbor tests remain unchanged. Exact final CI required.

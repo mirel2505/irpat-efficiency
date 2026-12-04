@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.2 — Diagnostic adaptiv și calitatea datelor (2026-12-04)
+
+Candidat experimental. Explicații numerice pentru blocajele meteo, observații relative și analiză direcțională adaptivă în condiții stricte. Semnale de verificare a temperaturilor suspecte și diagnostic detaliat în rapoartele orare noi. Fără reglaje automate, propuneri cantitative adaptive sau certificare. Vezi [detalii RC2](docs/RC2_DEVELOPMENT.md). Backup complet înainte de actualizare fără resetare. Publicarea necesită aprobarea proprietarului și trei suite CI pe main.
+
 ## 0.1.0-rc.1 — Echilibrare adaptivă și jurnal inteligent (2026-12-04)
 
 Versiune candidat, pre-release. Nu este versiunea stabilă și nu constituie o certificare a instalației.

@@ -10,6 +10,11 @@ def quality_flags(series, room_ids, start, end):
         return [v for s in ss if valid(v:=val(r,s))]
     def span(v):
         return max(v)-min(v) if v else 0
+    def robust_span(v):
+        """Trim the outer 5% at each end; an isolated spike is not a sustained excursion."""
+        v=sorted(v)
+        trim=max(1,len(v)//20)
+        return v[-trim-1]-v[trim] if len(v)>2*trim else 0
     result={}
     for rid in ids:
         spikes=[]
@@ -22,7 +27,7 @@ def quality_flags(series, room_ids, start, end):
             block=slots[offset:offset+72]
             own=vals(rid,block)
             peers=[vals(r,block) for r in ids if r!=rid]
-            if len(own)>=65 and span(own)>=6 and peers and all(len(v)>=65 and span(v)<3 for v in peers):
+            if len(own)>=65 and robust_span(own)>=6 and peers and all(len(v)>=65 and robust_span(v)<3 for v in peers):
                 excursion=True
         for offset in range(0,len(slots)-287,72):
             day=slots[offset:offset+288]

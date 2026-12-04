@@ -2,6 +2,10 @@
 
 2026-11-27. This document describes the implemented development build, not a certified installation or a complete implementation of SPECIFICATION.md. The earlier percentages in ROADMAP.md are subjective estimates for the initial usable build, not measured percentages of the full specification or test completion.
 
+## RC2 candidate (2026-12-04)
+
+Weather-gate diagnostics, conservative adaptive directional review, aggregate sensor quality flags and new hourly diagnostic fields. See [RC2 technical record](docs/RC2_DEVELOPMENT.md). Exact-commit CI and real installation validation required. No quantitative adaptive trials, physical commands or automatic data correction.
+
 ## RC1 increment (2026-12-04)
 
 Relative balancing independent of absolute error, 24-hour source-group balance gate, relative adjustment review, preserved legacy evaluations, persistent hourly observations and summaries, Romanian-first panel and native privacy-minimal diagnostics. See [RC1 technical record](docs/RC1_DEVELOPMENT.md). The exact release commit must pass calculation, Chromium and pinned Core compatibility workflows. Live field validation, rollback on HAOS and long-term resource performance remain open. No automatic controls or claim of complete specification delivery.

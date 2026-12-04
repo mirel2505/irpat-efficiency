@@ -96,7 +96,7 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(r["relative_observations"],{})
 
     def test_relative_observation_rejects_reversals(self):
-        r=self.advice(self.data(lambda s:24 if s%86400<64800 else 20,lambda s:22,lambda s:-5 if s<86400 else 0))
+        r=self.advice(self.data(lambda s:24 if s%86400<64800 else 20,lambda s:22+(s%21600)/216000,lambda s:-5 if s<86400 else 0))
         self.assertEqual(r["relative_observations"][self.a]["status"],"not_persistent")
         self.assertEqual(r["rooms"],{})
 
