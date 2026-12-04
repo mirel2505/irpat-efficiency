@@ -46,11 +46,11 @@ Meteoreglare, echilibrare hidraulică și echilibrare termică. Preferăm instal
 
 Integrarea oferă recomandări consultative, nu comandă echipamentele și nu garantează economii. Este necesară protecție independentă împotriva condensului în răcire.
 
-## Instalare RC1
+## Instalare RC2
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirel2505&repository=irpat-efficiency&category=integration)
 
-Adaugă repository-ul ca integrare personalizată în HACS, selectează versiunea pre-release `0.1.0-rc.1` (activează afișarea versiunilor beta dacă este necesar), repornește Home Assistant dacă este necesar și caută **THERMELYVO** în Devices & services. Deschide panoul din meniul lateral pentru configurare.
+Adaugă repository-ul ca integrare personalizată în HACS, selectează versiunea pre-release `0.1.0-rc.2` (activează afișarea versiunilor beta dacă este necesar), repornește Home Assistant dacă este necesar și caută **THERMELYVO** în Devices & services. Deschide panoul din meniul lateral pentru configurare.
 
 Fă un backup înainte de actualizare. Domeniul tehnic vechi este păstrat pentru compatibilitate. Proiectul este în dezvoltare, fără versiune stabilă.
 
@@ -59,3 +59,5 @@ Fă un backup înainte de actualizare. Domeniul tehnic vechi este păstrat pentr
 [Raportează o problemă sau propune o îmbunătățire](https://github.com/mirel2505/irpat-efficiency/issues). Nu publica date personale sau tokenuri.
 
 [Donații voluntare – Buy Me a Coffee](https://buymeacoffee.com/rmirel2505o) · [Licență GPL-3.0](../LICENSE)
+
+RC2: [diagnostic adaptiv, calitatea datelor și limitări](RC2_DEVELOPMENT.md).

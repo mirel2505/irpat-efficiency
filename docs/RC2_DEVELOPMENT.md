@@ -18,3 +18,5 @@ Base: public RC1, commit 67a23cac5869a07368cf28ed8b1ae68ba3542fd1. Development o
 - Nine additional unit tests and two JS assertions added; field validation and exact-commit CI remain necessary.
 
 Audit: intermediate calculation CI exposed overlapping isolated-spike and large-excursion flags, plus a reversal fixture inadvertently simulating a flat sensor. Excursion screening now trims the outer 5% of each six-hour block; the reversal fixture varies both sensors. The original spike and missing-neighbor tests remain unchanged. Exact final CI required.
+
+Final candidate: distinguish adaptive versus standard suggestions in journal summaries; test complete isolated hybrid evidence and source switching, low load, quantitative trial denial and the shared supply quality gate. Prepare the version-specific CI publication gate, active only on main after owner approval. Intermediate calculation run 47300080919 passed after the quality corrections; do not substitute that result for the final commit.
