@@ -10,7 +10,7 @@
 
 Local, read-only thermal and energy analytics for Home Assistant.
 
-[![Public beta 4](https://img.shields.io/badge/THERMELYVO-0.1.0--beta.4-8b5cf6?style=flat-square)](https://github.com/mirel2505/irpat-efficiency/releases)
+[![Release candidate 1](https://img.shields.io/badge/THERMELYVO-0.1.0--rc.1-8b5cf6?style=flat-square)](https://github.com/mirel2505/irpat-efficiency/releases)
 [![Calculation tests](https://github.com/mirel2505/irpat-efficiency/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mirel2505/irpat-efficiency/actions/workflows/tests.yml)
 [![Browser validation](https://github.com/mirel2505/irpat-efficiency/actions/workflows/browser.yml/badge.svg?branch=main)](https://github.com/mirel2505/irpat-efficiency/actions/workflows/browser.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2563eb?style=flat-square)](LICENSE)
@@ -73,15 +73,16 @@ The bilingual panel includes five compact dashboard sections (Home, Circuits, En
 - **Defrost:** sampled duration, electrical consumption, signed heat extraction and observed supply recovery when supported by the sensors.
 - **Cooling:** temperature monitoring and dew-point/condensation indicators. Independent physical safeguards are still required.
 - **Data:** 30/365-day charts, read-only Recorder viewing, rolling weekly report, intervention journal, CSV/JSON export and reviewed same-installation configuration restore.
+- **RC1:** Romanian-first panel, persistent hourly intelligence journal and period summaries, relative flow learning and 24-hour balance before supply-temperature review. No automatic equipment control.
 - **Beta 4:** sensor offsets, individual comfort tolerances, building details, per-area metrics, configurable condensation warnings, optional local notifications and a searchable help center. Heating advice checks six-hour persistence and weather comparability.
 
 ## Installation
 
-> **Beta 4 — not a stable release.** Install on a test system first and make a current Home Assistant backup.
+> **RC1 — not a stable release.** Install on a test system first and make a current Home Assistant backup.
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirel2505&repository=irpat-efficiency&category=integration)
 
-1. Add this repository as a custom **Integration** in HACS and select `0.1.0-beta.4` from the available pre-release versions (enable beta versions if needed).
+1. Add this repository as a custom **Integration** in HACS and select `0.1.0-rc.1` from the available pre-release versions (enable beta versions if needed).
 2. Restart Home Assistant if required.
 3. Go to **Settings → Devices & services → Add integration**, search for **THERMELYVO**, and add it.
 4. Open **THERMELYVO** in the sidebar and select **Set up home** to configure your rooms, circuits, heat sources and sensors.
@@ -118,4 +119,4 @@ Open source under the [GNU GPL v3.0](LICENSE).
 
 Beta 3 energy and interface changes, measurement limits and audit notes: [technical notes](docs/BETA3_DEVELOPMENT.md). Existing Beta 2 hydraulic restrictions still apply.
 
-Beta 4 scope and limits: [technical notes](docs/BETA4_DEVELOPMENT.md). Recorder viewing is not persistent import; configuration restore is restricted to compatible settings of the same installation. A full HA backup is required for structural recovery.
+RC1 scope and limits: [technical notes](docs/RC1_DEVELOPMENT.md). Beta 4 background: [technical notes](docs/BETA4_DEVELOPMENT.md). Recorder viewing is not persistent import; configuration restore is restricted to compatible settings of the same installation. A full HA backup is required for structural recovery.

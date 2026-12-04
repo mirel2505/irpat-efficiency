@@ -2,6 +2,10 @@
 
 2026-11-27. This document describes the implemented development build, not a certified installation or a complete implementation of SPECIFICATION.md. The earlier percentages in ROADMAP.md are subjective estimates for the initial usable build, not measured percentages of the full specification or test completion.
 
+## RC1 increment (2026-12-04)
+
+Relative balancing independent of absolute error, 24-hour source-group balance gate, relative adjustment review, preserved legacy evaluations, persistent hourly observations and summaries, Romanian-first panel and native privacy-minimal diagnostics. See [RC1 technical record](docs/RC1_DEVELOPMENT.md). The exact release commit must pass calculation, Chromium and pinned Core compatibility workflows. Live field validation, rollback on HAOS and long-term resource performance remain open. No automatic controls or claim of complete specification delivery.
+
 ## Beta 4 increment (2026-12-01)
 
 Audit baseline [22993f4](https://github.com/mirel2505/irpat-efficiency/commit/22993f4d5941f52beb812ce0f9ef3465382f2315) passed [459 unit tests, 17 static UI contracts and package checks](https://github.com/mirel2505/irpat-efficiency/actions/runs/46585627988), [Core compatibility and seeded Beta 3 history migration](https://github.com/mirel2505/irpat-efficiency/actions/runs/46585627916), and [Chromium](https://github.com/mirel2505/irpat-efficiency/actions/runs/46585627861). Exact release commit must separately pass all three workflows.

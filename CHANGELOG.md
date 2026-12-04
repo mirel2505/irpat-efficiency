@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.0-rc.1 — Echilibrare adaptivă și jurnal inteligent (2026-12-04)
+
+Versiune candidat, pre-release. Nu este versiunea stabilă și nu constituie o certificare a instalației.
+
+### Noutăți
+- Echilibrarea debitelor după abaterea relativă față de celelalte încăperi alimentate de aceeași sursă, indiferent dacă ținta absolută este atinsă.
+- Verificarea echilibrului relativ în baremul ±0,3°C timp de 24 h, cu cel puțin 11 din 12 eșantioane comune în fiecare oră și fără dezechilibre observate. Recomandarea direcției turului după abaterea comună persistentă; evaluarea unui reglaj recent rămâne prioritară.
+- Învățare din efectele relative ale reglajelor confirmate; evaluările vechi sunt păstrate, dar nu sunt considerate automat dovezi pentru noua metodă.
+- Jurnal automat orar (90 zile), colectare la 5 minute, recuperarea orei parțiale după restart, sinteze 24 h / 7 zile / 30 zile / istoric păstrat. Comparație a observațiilor manuale de debit.
+- Rapoarte de confort, telemetrie configurată, regimuri, indicatori termici și recomandări grupate; datele lipsă rămân necunoscute. Un index de contor nu reprezintă consumul orar.
+- Panoul în limba română implicit; engleză opțional. Dialogurile native respectă limba Home Assistant. Diagnostic nativ de suport cu date agregate, fără identificatori sau valori private.
+
+### Actualizare
+Fă un backup complet Home Assistant. Actualizează integrarea existentă prin HACS la `0.1.0-rc.1`, repornește HA și verifică datele păstrate. Nu șterge integrarea și nu reseta configurarea. Pentru revenire păstrează backupul compatibil cu versiunea anterioară.
+
+### Limitări și validare
+Publicarea este condiționată de testele de calcul, Chromium și Core pe commitul exact de lansare. Validarea pe instalație reală și utilizarea resurselor pe termen lung rămân de efectuat. Nu sunt emise comenzi către echipamente. Direcțiile propuse nu sunt reglaje certificate. Nu există import retrospectiv al jurnalului inteligent, acces direct prin HA Control, consum orar separat validat, import Recorder permanent ori restaurare structurală completă. [Detalii RC1](docs/RC1_DEVELOPMENT.md).
+
 ## 0.1.0-beta.4 — Comfort, reporting and guided optimization (2026-12-01)
 
 Experimental pre-release; not a stable or certified commissioning tool.

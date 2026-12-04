@@ -29,7 +29,10 @@ THERMELYVO este o integrare locală pentru Home Assistant, dedicată monitoriză
 - Calculator orientativ al costului termic, căldură extrasă la degivrare și recuperare observată a turului, numai cu măsurători adecvate.
 - Calibrare senzori, toleranțe individuale, arhivă temperaturi 30/365 zile, consultare Recorder, raport săptămânal, notificări locale opționale, date despre izolație, jurnal intervenții și export/restaurare setări compatibile.
 - Recomandări filtrate după persistența abaterilor în intervale de șase ore; ajutor cu căutare și demo separat, fără efect asupra instalației.
-- [Limitări și detalii Beta 4](BETA4_DEVELOPMENT.md). [Detalii Beta 3](BETA3_DEVELOPMENT.md).
+- Jurnal automat orar (90 zile), sinteze pe perioade, comparații ale debitelor manuale și evidența recomandărilor.
+- Prioritate echilibrării relative ±0,3°C; după 24 h de echilibru demonstrat, evaluarea temperaturii de tur. Evaluarea reglajelor recente rămâne prioritară.
+- Panou implicit în română, chiar dacă HA este în engleză; limba dialogurilor native urmează HA.
+- [Limitări și detalii RC1](RC1_DEVELOPMENT.md). [Limitări și detalii Beta 4](BETA4_DEVELOPMENT.md). [Detalii Beta 3](BETA3_DEVELOPMENT.md).
 
 <table><tr><td width="50%"><a href="images/expert.jpg"><img src="images/expert.jpg" alt="Modul Expert"></a></td><td width="50%"><a href="images/setup.jpg"><img src="images/setup.jpg" alt="Configurare ghidată"></a></td></tr><tr><td align="center"><b>Analiză Expert</b></td><td align="center"><b>Configurare ghidată</b></td></tr></table>
 
@@ -43,11 +46,11 @@ Meteoreglare, echilibrare hidraulică și echilibrare termică. Preferăm instal
 
 Integrarea oferă recomandări consultative, nu comandă echipamentele și nu garantează economii. Este necesară protecție independentă împotriva condensului în răcire.
 
-## Instalare Beta 4
+## Instalare RC1
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirel2505&repository=irpat-efficiency&category=integration)
 
-Adaugă repository-ul ca integrare personalizată în HACS, selectează versiunea pre-release `0.1.0-beta.4` (activează afișarea versiunilor beta dacă este necesar), repornește Home Assistant dacă este necesar și caută **THERMELYVO** în Devices & services. Deschide panoul din meniul lateral pentru configurare.
+Adaugă repository-ul ca integrare personalizată în HACS, selectează versiunea pre-release `0.1.0-rc.1` (activează afișarea versiunilor beta dacă este necesar), repornește Home Assistant dacă este necesar și caută **THERMELYVO** în Devices & services. Deschide panoul din meniul lateral pentru configurare.
 
 Fă un backup înainte de actualizare. Domeniul tehnic vechi este păstrat pentru compatibilitate. Proiectul este în dezvoltare, fără versiune stabilă.
 
