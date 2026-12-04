@@ -40,3 +40,13 @@ class IntelligenceTests(unittest.TestCase):
         self.assertEqual(r["diagnostics"]["z"]["weather_diagnostics"],advice["z"]["weather_diagnostics"])
         self.assertEqual(r["diagnostics"]["z"]["sensor_quality"],advice["z"]["sensor_quality"])
         self.assertEqual(summary([r],3600)["24h"]["recommendations"],[])
+
+
+    def test_adaptive_and_standard_recommendations_are_separate(self):
+        t={"rooms":[{"id":"r","name":"Room","heating_target_c":22}]}
+        advice={"z":{"name":"Z","status":"review_conditions","rooms":{"r":{"direction":"increase"}}}}
+        a=make_report(t,"a",0,{},[],advice)
+        advice["z"]["advice_basis"]="adaptive_relative"
+        b=make_report(t,"a",3600,{},[],advice)
+        records=summary([a,b],7200)["24h"]["recommendations"]
+        self.assertEqual({x["basis"] for x in records},{"standard","adaptive_relative"})

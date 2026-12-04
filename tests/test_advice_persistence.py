@@ -139,3 +139,22 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(r["sensor_quality"][self.a]["flags"],["isolated_spike"])
         self.assertEqual(r["rooms"],{})
         self.assertEqual(d[self.a]["600"],0)
+
+
+    def test_adaptive_requires_unchanged_isolated_source(self):
+        from custom_components.irpat_efficiency.hybrid_evidence import mode_key
+        self.t,hp=add_item(self.t,"sources","Heat pump",source_type="heat_pump",zone_ids=[self.z])
+        self.t,gas=add_item(self.t,"sources","Gas",source_type="gas",zone_ids=[self.z])
+        d=self.data(lambda s:23+(s//86400)*.8,lambda s:21+(s//86400)*.8,lambda s:-5 if s<86400 else 0)
+        d[mode_key(hp)]={str(s):1 for s in self.slots}
+        d[mode_key(gas)]={str(s):0 for s in self.slots}
+        self.assertEqual(self.advice(d)["advice_basis"],"adaptive_relative")
+        d[mode_key(hp)]["86400"]=0
+        d[mode_key(gas)]["86400"]=1
+        self.assertEqual(self.advice(d)["status"],"weather_not_comparable")
+
+    def test_adaptive_rejects_low_load_even_with_known_source(self):
+        self.t,_=add_item(self.t,"sources","Heat pump",source_type="heat_pump",zone_ids=[self.z])
+        r=self.advice(self.data(lambda s:23,lambda s:21,lambda s:15 if s<86400 else 20))
+        self.assertEqual(r["status"],"weather_not_comparable")
+        self.assertIn("low_heating_load",r["weather_diagnostics"]["reasons"])

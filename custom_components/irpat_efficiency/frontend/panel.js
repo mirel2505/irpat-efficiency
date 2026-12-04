@@ -1403,7 +1403,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       body.append(this.node("h3",this.t("Evaluarea și învățarea reglajelor","Adjustment evaluation and learning")));
       for(const e of s.adjustment_effects||[])body.append(this.node("p",(e.room||e.zone)+" · "+({improved:this.t("Echilibru îmbunătățit","Improved balance"),worsened:this.t("Echilibru agravat","Worsened balance"),overshot:this.t("Reglaj excesiv","Overshot"),inconclusive:this.t("Neconcludent","Inconclusive")}[e.outcome]||this.t("Necunoscut","Unknown"))+" · "+(e.saved_review?this.t("Evaluare salvată","Saved review"):this.t("Necesită confirmare","Needs confirmation"))));
       body.append(this.node("h3",this.t("Recomandări distincte","Distinct recommendations")));
-      for(const r of s.recommendations)body.append(this.node("p",(r.room||r.zone)+" · "+direction(r.direction)+" · "+r.hours+this.t(" rapoarte · ultima: "," reports · last: ")+time(r.last)));
+      for(const r of s.recommendations)body.append(this.node("p",(r.room||r.zone)+" · "+direction(r.direction)+(r.basis==="adaptive_relative"?this.t(" · adaptiv experimental"," · experimental adaptive"):"")+" · "+r.hours+this.t(" rapoarte · ultima: "," reports · last: ")+time(r.last)));
       if(!s.recommendations.length)body.append(this.node("p",this.t("Nu există recomandări salvate în perioada selectată.","No saved recommendations in selected period.")));
       body.append(this.node("h3",this.t("Istoric orar","Hourly history")));
       for(const r of data.reports){

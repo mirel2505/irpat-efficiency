@@ -41,3 +41,10 @@ class CurveGateTests(unittest.TestCase):
     def test_common_offset_even_when_one_room_within_target(self):
         n=len(self.keys)
         self.assertEqual(self.check([21.8]*n,[23.3]*n),("eligible",-1))
+
+
+    def test_suspect_temperature_blocks_supply_review(self):
+        n=len(self.keys)
+        a,b=[21]*n,[23]*n
+        a[-12]=0
+        self.assertEqual(self.check(a,b),("balance_data_required",None))

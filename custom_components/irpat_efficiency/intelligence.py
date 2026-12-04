@@ -160,9 +160,10 @@ def summary(reports,now):
                 if a["supply_direction"]:
                     items.append(("",a["supply_direction"]+("_pending" if a.get("supply_pending_adjustment") else "")))
                 for rid,direction in items:
-                    k=(zid,rid,direction,r["epoch"])
+                    basis=a.get("advice_basis","standard")
+                    k=(zid,rid,direction,r["epoch"],basis)
                     v=recommendations.setdefault(k,{"zone":a["name"],"room":r["rooms"].get(rid,{}).get("name"),
-                        "direction":direction,"first":r["start"],"last":r["start"],"hours":0})
+                        "direction":direction,"basis":basis,"first":r["start"],"last":r["start"],"hours":0})
                     v["last"]=r["start"];v["hours"]+=1
         for v in rooms.values():
             total=v.pop("sum")

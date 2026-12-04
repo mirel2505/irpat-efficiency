@@ -134,3 +134,8 @@ class FlowTrialTests(unittest.TestCase):
         self.r[1]["effect"]["flow"] = dict(self.r[1]["effect"]["flow"], difference_lmin=.2)
         self.r[1]["effect"]["relative_response_c"] = .3
         self.assertEqual(self.call()["status"], "conflicting_history")
+
+
+    def test_adaptive_direction_is_not_a_quantitative_trial(self):
+        self.a["z"]["advice_basis"]="adaptive_relative"
+        self.assertEqual(self.call()["status"],"advice_not_ready")
