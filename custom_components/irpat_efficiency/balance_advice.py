@@ -15,7 +15,7 @@ from .flow_observations import intervention_events
 from .thermal_balance import analyze_zone
 from .topology import temperature_conflicts
 from .weather_history import valid
-from .advice_persistence import blocks, comparable_weather, directional_evidence
+from .advice_persistence import blocks, comparable_weather, directional_evidence, weather_diagnostics, relative_observations
 
 DAY = 86400
 SLOT = 300
@@ -149,17 +149,24 @@ def recommendations(topology, series, now, journal, since, reviews=()):
             row["status"] = "insufficient_data"
             continue
         row["coverage"] = min(d["coverage"] for d in days)
-        # Compare only similar outdoor conditions with a meaningful heating load.
-        if (abs(row["outdoor_means_c"][0] - row["outdoor_means_c"][1]) > MAX_WEATHER_CHANGE
-                or max(row["outdoor_means_c"]) >= min(r["target_c"] for r in rooms) - 3):
-            row["status"] = "weather_not_comparable"
-            continue
+        # Preserve the RC1 eligibility gate, but report exactly which condition
+        # failed and expose non-actionable relative observations even then.
         evidence = blocks(rooms, series, start)
+        diagnostic = weather_diagnostics(row["outdoor_means_c"], evidence,
+                                         min(r["target_c"] for r in rooms) - 3,
+                                         MAX_WEATHER_CHANGE)
+        row["weather_diagnostics"] = diagnostic
+        if ("daily_weather_change" in diagnostic["reasons"]
+                or "low_heating_load" in diagnostic["reasons"]):
+            row["status"] = "weather_not_comparable"
+            row["relative_observations"] = relative_observations(evidence, local_ids)
+            continue
         if evidence is None:
             row["status"] = "insufficient_block_data"
             continue
         if not comparable_weather(evidence):
             row["status"] = "weather_not_comparable"
+            row["relative_observations"] = relative_observations(evidence, local_ids)
             continue
         row["block_min_coverage"] = min(b["coverage"] for b in evidence)
         row["common_errors_c"] = [d["common_error_c"] for d in days]

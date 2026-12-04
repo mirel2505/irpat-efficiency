@@ -51,6 +51,15 @@ FIXTURE = {
                            "pending_count": 0, "save_failed": False}},
     "thermal_diagnostics": {}, "history": {}, "building_reports": {},
     "weather_observations": {},
+    "balance_advice": {"z": {"name": "Zone", "status": "weather_not_comparable",
+        "window_start": 1796193300, "rooms": {},
+        "weather_diagnostics": {"reasons": ["daily_weather_change", "block_weather_change"],
+            "daily_difference_c": 4.1, "daily_means_c": [-4.8, -0.7], "max_change_c": 2,
+            "heating_limit_c": 19, "blocks_complete": True,
+            "block_pairs": [{"index": 0, "first_c": -5, "second_c": 0,
+                             "difference_c": 5, "exceeds_limit": True}]},
+        "relative_observations": {"r": {"status": "persistently_below",
+                                         "median_relative_error_c": -1.5}}}},
     "hybrid_pairs":[{"heat_pump_id":"s","fuel_source_id":"b","zone_ids":["z"]}],
     "hybrid_observed":{"s":{"monthly":{"cop":3,"thermal_kwh":30,"electric_kwh":10,"coverage":.1,"cost_per_kwh_heat":.4,"currency":"RON"}}},
     "manual_energy": {"records": [], "revision": "empty"}, "manual_energy_today": "2026-11-30",
@@ -179,6 +188,11 @@ def run_case(browser, language, width, dark):
     panel.locator(".room-tile .room-detail > summary").click()
     expect(panel.get_by_role("heading", name=word("Echilibrul casei","Home comfort"), exact=True)).to_be_visible()
     expect(panel.get_by_role("heading", name=word("Următorul pas","Next step"), exact=True)).to_be_visible()
+    expect(panel.get_by_text(word("Diferența mediilor de 24 h: 4.10 °C · limită 2.00 °C",
+                                  "Difference between 24 h means: 4.10 °C · limit 2.00 °C"), exact=True)).to_be_visible()
+    expect(panel.get_by_role("heading", name=word("Dezechilibru relativ observat (fără recomandare de reglaj)",
+        "Observed relative imbalance (no adjustment advice)"), exact=True)).to_be_visible()
+    expect(panel.get_by_role("button", name=word("Verifică recomandările","Review suggestions"), exact=True)).to_have_count(0)
     expect(panel.get_by_text(word("Setează ținta pentru toate camerele","Set a target for all rooms"), exact=True)).to_be_visible()
     expect(panel.locator(".loop")).to_have_count(0)
     expect(panel.get_by_text("Bedroom <script>not markup</script>", exact=True).first).to_be_visible()

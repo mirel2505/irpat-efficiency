@@ -1447,7 +1447,33 @@ class IrpatEfficiencyPanel extends HTMLElement {
         }
       }
       if(a.supply_candidate&&!a.common_direction)zone.append(this.node("p",(a.supply_candidate==="raise"?this.t("Echilibru de 24 h: creșterea turului de analizat.","24 h balance: review raising supply."):this.t("Echilibru de 24 h: reducerea turului de analizat.","24 h balance: review lowering supply."))+(a.supply_pending_adjustment?this.t(" Evaluează mai întâi reglajul hidraulic în curs."," Evaluate the ongoing hydraulic adjustment first."):""),"muted"));
-      if(a.status!=="review_conditions"){zone.append(this.node("p",labels[a.status]||a.status));box.append(zone);continue;}
+      if(a.status!=="review_conditions"){
+        zone.append(this.node("p",labels[a.status]||a.status));
+        if(a.status==="weather_not_comparable" && a.weather_diagnostics){
+          const w=a.weather_diagnostics, fmt=v=>Number.isFinite(v)?v.toFixed(2)+" °C":"—";
+          const reasons=new Set(w.reasons||[]);
+          if(reasons.has("daily_weather_change"))zone.append(this.node("p",this.t("Diferența mediilor de 24 h: ","Difference between 24 h means: ")+fmt(w.daily_difference_c)+this.t(" · limită "," · limit ")+fmt(w.max_change_c)));
+          if(reasons.has("low_heating_load"))zone.append(this.node("p",this.t("Sarcină termică mică: media exterioară maximă ","Low heating demand: highest outdoor mean ")+fmt(Math.max(...w.daily_means_c))+this.t(" · prag "," · threshold ")+fmt(w.heating_limit_c)));
+          zone.append(this.node("small",this.t("Medii exterioare: ","Outdoor means: ")+(w.daily_means_c||[]).map(fmt).join(" / "),"muted"));
+          for(const pair of w.block_pairs||[]){
+            if(!pair.exceeds_limit)continue;
+            const start=new Date((a.window_start+pair.index*21600)*1000),end=new Date(start.getTime()+21600000);
+            const time=d=>d.toLocaleTimeString(this.panelLanguage==="ro"?"ro-RO":"en-GB",{hour:"2-digit",minute:"2-digit",hour12:false});
+            zone.append(this.node("small",time(start)+"–"+time(end)+" · "+fmt(pair.first_c)+" / "+fmt(pair.second_c)+this.t(" · diferență "," · difference ")+fmt(pair.difference_c)+this.t(" · limită "," · limit ")+fmt(w.max_change_c),"muted"));
+          }
+          if(!w.blocks_complete)zone.append(this.node("small",this.t("Date insuficiente pentru compararea tuturor intervalelor de 6 h.","Insufficient data to compare all six-hour blocks."),"muted"));
+          const observations=Object.entries(a.relative_observations||{});
+          if(observations.length){
+            zone.append(this.node("h4",this.t("Dezechilibru relativ observat (fără recomandare de reglaj)","Observed relative imbalance (no adjustment advice)")));
+            for(const [rid,r] of observations){
+              const label=r.status==="persistently_above"?this.t("Persistent mai cald relativ la țintă","Persistently warmer relative to target"):r.status==="persistently_below"?this.t("Persistent mai rece relativ la țintă","Persistently cooler relative to target"):this.t("Abatere nepersistentă sau mică","Nonpersistent or small deviation");
+              zone.append(this.node("p",(names.get(rid)||rid)+" · "+label+" · "+fmt(r.median_relative_error_c)));
+            }
+            zone.append(this.node("small",this.t("Mediana abaterilor relative pe 8 intervale de 6 h. Diferențele nu dovedesc o cauză hidraulică; nu modifica debitele pe baza acestei observații.","Median of relative errors across eight six-hour blocks. Differences do not prove a hydraulic cause; do not change flows based on this observation."),"muted"));
+          }
+        }
+        box.append(zone);continue;
+      }
       const key=entry.entry_id+":"+entry.revision+":"+id+":"+a.window_end+":"+JSON.stringify(a.rooms);
       zone.append(this.node("p",this.t("Analiză: ","Analysis: ")+(a.hours||48)+this.t(" h · exterior "," h · outdoor ")+a.outdoor_means_c.map(v=>v.toFixed(1)+"°C").join(" / ")+" · "+Math.round(a.coverage*100)+"%"));
       if(a.curve_gate==="common_not_persistent")zone.append(this.node("p",this.t("Meteoreglare în așteptare: abaterea comună nu persistă pe parcursul zilelor.","Weather curve pending: common error does not persist across the days."),"muted"));

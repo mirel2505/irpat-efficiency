@@ -63,3 +63,45 @@ class PersistenceTests(unittest.TestCase):
         r=self.advice(d)
         self.assertEqual(r["rooms"][self.a]["direction"],"decrease")
         self.assertEqual(r["rooms"][self.a]["supporting_blocks_per_day"],[3,3])
+
+    def test_daily_weather_gate_explained_without_recommendation(self):
+        r=self.advice(self.data(lambda s:23,lambda s:21,lambda s:-5 if s<86400 else 0))
+        self.assertEqual(r["status"],"weather_not_comparable")
+        w=r["weather_diagnostics"]
+        self.assertEqual(w["daily_difference_c"],5)
+        self.assertEqual(w["max_change_c"],2)
+        self.assertEqual(w["reasons"],["daily_weather_change","block_weather_change"])
+        self.assertEqual(len(w["block_pairs"]),4)
+        self.assertEqual(r["relative_observations"][self.a]["status"],"persistently_above")
+        self.assertEqual(r["relative_observations"][self.b]["median_relative_error_c"],-1)
+        self.assertEqual(r["rooms"],{})
+        self.assertNotIn("common_direction",r)
+
+    def test_block_gate_explained_separately(self):
+        r=self.advice(self.data(lambda s:23,lambda s:21,lambda s:2 if (s//21600)%2==(s//86400) else 8))
+        w=r["weather_diagnostics"]
+        self.assertEqual(w["daily_difference_c"],0)
+        self.assertEqual(w["reasons"],["block_weather_change"])
+        self.assertTrue(all(x["exceeds_limit"] for x in w["block_pairs"]))
+        self.assertEqual(r["rooms"],{})
+
+    def test_low_load_and_incomplete_blocks_explained(self):
+        d=self.data(lambda s:23,lambda s:21,lambda s:19)
+        for s in range(0,2400,300):
+            del d[self.a][str(s)]
+        r=self.advice(d)
+        self.assertEqual(r["status"],"weather_not_comparable")
+        self.assertEqual(r["weather_diagnostics"]["reasons"],["low_heating_load"])
+        self.assertFalse(r["weather_diagnostics"]["blocks_complete"])
+        self.assertEqual(r["relative_observations"],{})
+
+    def test_relative_observation_rejects_reversals(self):
+        r=self.advice(self.data(lambda s:24 if s%86400<64800 else 20,lambda s:22,lambda s:-5 if s<86400 else 0))
+        self.assertEqual(r["relative_observations"][self.a]["status"],"not_persistent")
+        self.assertEqual(r["rooms"],{})
+
+    def test_exact_weather_threshold_remains_eligible(self):
+        r=self.advice(self.data(lambda s:23,lambda s:21,lambda s:0 if s<86400 else 2))
+        self.assertEqual(r["status"],"review_conditions")
+        self.assertEqual(r["weather_diagnostics"]["reasons"],[])
+        self.assertEqual(r["rooms"][self.a]["direction"],"decrease")

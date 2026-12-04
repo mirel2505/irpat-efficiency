@@ -3,7 +3,7 @@
 Thresholds are provisional. A daily mean alone can hide a reversed or
 short-lived error caused by gains, ventilation or changing weather.
 """
-from statistics import mean
+from statistics import mean, median
 from .weather_history import valid
 
 SLOT=300
@@ -59,3 +59,47 @@ def common_persistent(rows,sign):
         if any(sign*e<-TOLERANCE-EPS for b in day for e in b["errors"].values()):
             return False
     return True
+
+
+def weather_diagnostics(daily_outdoor, evidence, heating_limit_c, max_change_c=2.0):
+    """Explain RC1 gates without changing their thresholds or eligibility."""
+    delta = abs(daily_outdoor[0] - daily_outdoor[1])
+    reasons = []
+    if delta > max_change_c:
+        reasons.append("daily_weather_change")
+    if max(daily_outdoor) >= heating_limit_c:
+        reasons.append("low_heating_load")
+    pairs = []
+    if evidence is not None:
+        for i in range(4):
+            first, second = evidence[i], evidence[i+4]
+            change = abs(first["outdoor_c"] - second["outdoor_c"])
+            pairs.append({"index": i, "first_c": first["outdoor_c"],
+                          "second_c": second["outdoor_c"], "difference_c": change,
+                          "exceeds_limit": change > max_change_c + EPS})
+        if any(p["exceeds_limit"] for p in pairs):
+            reasons.append("block_weather_change")
+    return {"reasons": reasons, "daily_means_c": list(daily_outdoor),
+            "daily_difference_c": delta, "max_change_c": max_change_c,
+            "heating_limit_c": heating_limit_c, "blocks_complete": evidence is not None,
+            "block_pairs": pairs}
+
+
+def relative_observations(rows, room_ids):
+    """Descriptive evidence only. Never return a valve/supply direction.
+    The median of synchronized block residuals limits the effect of one extreme
+    block; the existing persistence check rejects reversals. Neither metric
+    proves the cause of the temperature differences.
+    """
+    if rows is None:
+        return {}
+    result = {}
+    for rid in sorted(room_ids):
+        warm, warm_counts = directional_evidence(rows, rid, "decrease")
+        cold, cold_counts = directional_evidence(rows, rid, "increase")
+        residuals = [b["residuals"][rid] for b in rows]
+        result[rid] = {"median_relative_error_c": median(residuals),
+                       "status": "persistently_above" if warm else "persistently_below" if cold else "not_persistent",
+                       "above_blocks_per_day": warm_counts, "below_blocks_per_day": cold_counts,
+                       "min_coverage": min(b["coverage"] for b in rows)}
+    return result
