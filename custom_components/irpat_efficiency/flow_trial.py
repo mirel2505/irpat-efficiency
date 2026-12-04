@@ -102,7 +102,7 @@ def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
             and loop_min <= current <= loop_max):
         return blocked("outside_limits")
     outdoor = row.get("outdoor_means_c", [])
-    error = room.get("mean_error_c")
+    error = room.get("relative_error_c")
     if not outdoor or not valid(outdoor[-1]) or not valid(error):
         return blocked("advice_not_ready")
     comparable = []
@@ -143,7 +143,7 @@ def trial_candidate(topology, advice, reviews, epoch, journal, telemetry, now,
     if len(comparable) < 2:
         return blocked("learning_required")
     # Do not extrapolate beyond the smallest successful observed step.
-    # Half the remaining absolute error outside 0.3 C, using largest observed
+    # Half the remaining relative error outside 0.3 C, using largest observed
     # response/flow, is a conservative heuristic, not a causal prediction.
     sign = 1 if direction == "increase" else -1
     if sign*error >= -.3:

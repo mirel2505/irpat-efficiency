@@ -13,6 +13,7 @@ class IntelligenceMonitor:
         self.hass=hass
         self.entry=entry
         self.store=Store(hass,1,storage_key(entry,"intelligence"))
+        self.pending_store=Store(hass,1,storage_key(entry,"intelligence_pending"))
         self.reports=[]
         self.pending={}
         self.start=None
@@ -29,6 +30,18 @@ class IntelligenceMonitor:
             if not isinstance(rows,list) or any(not isinstance(r,dict) or not isinstance(r.get("start"),int) for r in rows):
                 raise ValueError("invalid_intelligence_store")
             self.reports=rows[-RETENTION:]
+        pending=await self.pending_store.async_load()
+        if pending is not None:
+            if (not isinstance(pending,dict) or not isinstance(pending.get("start"),int)
+                    or not isinstance(pending.get("samples"),dict) or not isinstance(pending.get("topology"),dict)
+                    or not isinstance(pending.get("epoch"),str)):
+                raise ValueError("invalid_pending_intelligence")
+            if not self.reports or pending["start"]>self.reports[-1]["start"]:
+                self.start=pending["start"]
+                self.pending=pending["samples"]
+                self.topology=pending["topology"]
+                self.epoch=pending["epoch"]
+                self.changed=pending.get("changed") is True
 
     async def async_observe(self,topology,epoch,stamp,values,rooms,history,journal):
         if self.closed:
@@ -67,6 +80,13 @@ class IntelligenceMonitor:
                 {k:s.get(k) for k in ("value","unit","status")} for s in telemetry},
             "modes":read_modes(self.hass,topology,stamp),
             "metrics":live_diagnostics(topology,telemetry,rooms,stamp)["sources"]}
+        try:
+            await self.pending_store.async_save({"start":self.start,"samples":self.pending,
+                "topology":self.topology,"epoch":self.epoch,"changed":self.changed})
+        except Exception:
+            self.save_failed=True
+            raise
+        self.save_failed=False
 
     def overview(self,now,offset=0,limit=24,topology=None,journal=()):
         end=int(now)//HOUR*HOUR
@@ -74,7 +94,7 @@ class IntelligenceMonitor:
         return {"reports":deepcopy(rows[offset:offset+limit]),"total":len(rows),
                 "next_offset":offset+limit if offset+limit<len(rows) else None,
                 "summary":summary(rows[::-1],now),"retention_days":90,
-                "save_failed":self.save_failed,"partial_hour_saved":False,
+                "save_failed":self.save_failed,"partial_hour_saved":self.start is not None and not self.save_failed,
                 "flow_history":hydraulic_history(topology,journal) if topology is not None else []}
 
     async def async_close(self):

@@ -41,6 +41,15 @@ class AdjustmentEffectTests(unittest.TestCase):
         self.assertAlmostEqual(r["normalized_changes"][self.cb]["difference_lmin"], .4)
         self.assertAlmostEqual(r["relative_response_c"], -.6)
 
+    def test_relative_improvement_even_when_absolute_error_increases(self):
+        for k in self.data[self.a]:
+            self.data[self.a][k]=21 if int(k)<self.at else 20.4
+            self.data[self.b][k]=20
+        r=self.effect()
+        self.assertEqual(r["outcome"],"improved")
+        self.assertGreater(abs(r["after_error_c"]),abs(r["before_error_c"]))
+        self.assertLess(abs(r["after_relative_error_c"]),abs(r["before_relative_error_c"]))
+
     def test_wait_for_effect(self):
         self.assertEqual(self.effect(now=4*DAY)["status"], "awaiting_effect")
 

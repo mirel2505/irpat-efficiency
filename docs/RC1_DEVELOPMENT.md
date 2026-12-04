@@ -15,3 +15,38 @@ Tests cover the aggregate allowlist and the native callback in isolated Core.
 Core 2026.12.0b3 was observed loading the public Beta 4 on the owner's system;
 the matching isolated test harness still needs verification before adding a
 third pinned compatibility matrix entry. No claim of full live panel validation.
+
+
+## Increment 2 — relative balance before supply-temperature correction
+
+Manual directional flow advice is based on relative room deviations within the
+shared source group, not on whether each room is already above/below its
+absolute target. Supply review requires 24 hours of synchronized observations:
+at least 11 of 12 five-minute slots per hour, every observed room residual
+within ±0.3°C, and a consistent absolute error in every hourly mean.
+The older 48-hour hydraulic evidence and adjustment settling safeguards remain;
+a confirmed isolated adjustment retains its separate effect-evaluation period.
+Effect learning now evaluates improvement relative to the other rooms.
+Quantitative trial headroom uses relative deviation. Old saved reviews are not
+rewritten; incompatible recomputed evidence needs new validation.
+
+## Increment 3 — persistent intelligence journal and Romanian-first panel
+
+Samples of configured room temperatures, telemetry, mapped source modes,
+derived source metrics and the manual hydraulic journal are summarized hourly
+even with the browser closed. Completed hours remain for 90 days; 24 h, 7 d,
+30 d and retained-period summaries distinguish missing hours and configuration
+epochs. Recommendations are grouped by room/zone, direction and epoch, not
+duplicated as independent decisions. All recorded manual flow snapshots can
+be compared with the latest manual observation. An observation does not prove
+that a valve was adjusted; the explicit intervention marker is authoritative.
+The pending hour is stored separately so a reload can recover observed slots
+without duplicating a committed report. Historical hours before installation
+are not invented. Existing HA energy ledgers remain authoritative; an hourly
+counter reading is an index, not an hourly consumption total.
+
+The THERMELYVO custom panel defaults to Romanian even when HA uses English,
+with a browser-local language toggle. Native HA configuration dialogs still
+follow HA's language preference. The journal's new API is administrator-only;
+HA Control does not yet expose it. No device writes, new automatic controls,
+publication, or migration of the live installation.

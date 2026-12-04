@@ -157,17 +157,19 @@ def latest_effect(topology, series, now, journal, since, zone_id, rooms):
     r0, r1 = residual(pre), residual(post)
     response = r1-r0
     expected = response if delta > 0 else -response
-    improvement = abs(e0)-abs(e1)
-    if expected >= MIN_EFFECT_C - EPS and improvement >= MIN_EFFECT_C - EPS and e0*e1 >= 0:
+    improvement = abs(r0)-abs(r1)
+    if expected >= MIN_EFFECT_C - EPS and improvement >= MIN_EFFECT_C - EPS and r0*r1 >= 0:
         outcome = "improved"
     elif expected <= -MIN_EFFECT_C + EPS or improvement <= -MIN_EFFECT_C + EPS:
         outcome = "worsened"
-    elif e0*e1 < 0:
+    elif r0*r1 < 0:
         outcome = "overshot"
     else:
         outcome = "inconclusive"
     return result("observed_effect", **info, outcome=outcome,
-                  before_error_c=e0, after_error_c=e1, relative_response_c=response)
+                  before_error_c=e0, after_error_c=e1, relative_response_c=response,
+                  before_relative_error_c=r0, after_relative_error_c=r1,
+                  evaluation_basis="relative_to_other_rooms")
 
 
 def apply_effect_guard(row, effect):

@@ -10,7 +10,7 @@ class FlowTrialTests(unittest.TestCase):
                   "zones": [{"id": "z"}], "manifolds": [{"id": "m", "zone_id": "z"}],
                   "circuits": [{"id": c, "manifold_id": "m"} for c in ("a", "b")]}
         self.a = {"z": {"status": "review_conditions", "outdoor_means_c": [5, 5],
-                        "rooms": {"r": {"direction": "decrease", "mean_error_c": 1.3,
+                        "rooms": {"r": {"direction": "decrease", "mean_error_c": -0.5, "relative_error_c": 1.3,
                                         "circuits": [{"id": "a"}]}},
                         "adjustment_effect": {"status": "observed_effect", "outcome": "improved",
                                               "saved_review": {"decision": "keep"}}}}
