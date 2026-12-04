@@ -9,7 +9,7 @@ from statistics import mean
 from .calculations import balancing_capability
 from .adjustment_effect import latest_effect, apply_effect_guard
 from .adjustment_memory import effect_token, enrich_effect, learning_summary
-from .curve_gate import gate, coupled_zones
+from .curve_gate import gate, coupled_zones, group_inputs
 from .thermal_balance import analyze_zone
 from .topology import temperature_conflicts
 from .weather_history import valid
@@ -65,7 +65,7 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                  for r in topology["rooms"] if zid in membership.get(r["id"], set())]
         ids = {r["id"] for r in rooms}
         bound = {b["room_id"] for b in topology["bindings"]}
-        if (len(rooms) < 2 or any(not c.get("room_id") for c in circuits)
+        if (not rooms or any(not c.get("room_id") for c in circuits)
                 or any(membership[rid] != {zid} for rid in ids)
                 or ids & temperature_conflicts(topology)
                 or not ids <= bound or not all(valid(r["target_c"]) for r in rooms)):
@@ -74,11 +74,27 @@ def recommendations(topology, series, now, journal, since, reviews=()):
         if not topology.get("outdoor_entity_id"):
             row["status"] = "configure_outdoor"
             continue
+        gate_status, sign, group_rooms, _ = gate(topology, series, journal, zid, now, since)
+        row["curve_gate"] = gate_status
+        if gate_status in ("eligible", "near_targets") and not any(
+                x["phase"] in ("before","after","adjustment") for x in observations):
+            if not valid(since) or since > start or row.get("earliest_review_at", 0) > end:
+                row.update(status="review_conditions", hours=24, window_start=end-DAY, balance_hours=24)
+                if gate_status == "eligible":
+                    row["common_direction"] = "review_supply"
+                    row["common_supply_direction"] = "lower" if sign > 0 else "raise"
+                continue
         if not valid(since) or since > start:
             continue
         if row.get("earliest_review_at", 0) > end:
             row["status"] = "settling"
             continue
+        local_ids = ids
+        if group_rooms is None:
+            row["status"] = "configure_rooms"
+            continue
+        rooms = group_rooms
+        ids = {r["id"] for r in rooms}
         outdoor = series.get("__outdoor__", {})
         days = []
         for begin in (start, start + DAY):
@@ -111,14 +127,13 @@ def recommendations(topology, series, now, journal, since, reviews=()):
         row["block_min_coverage"] = min(b["coverage"] for b in evidence)
         row["common_errors_c"] = [d["common_error_c"] for d in days]
         row["status"] = "review_conditions"
-        for rid in ids:
+        for rid in local_ids:
             errors = [d["rooms"][rid]["mean_error_c"] for d in days]
             residuals = [d["rooms"][rid]["residual_c"] for d in days]
-            # A common error cannot justify reducing every loop. Require both
-            # absolute and relative error to persist in the same direction.
-            if all(e > TOLERANCE and r > TOLERANCE for e, r in zip(errors, residuals)):
+            # Relative deviations govern balancing, even when every room is cold or warm.
+            if all(r > TOLERANCE + 1e-9 for r in residuals):
                 direction = "decrease"
-            elif all(e < -TOLERANCE and r < -TOLERANCE for e, r in zip(errors, residuals)):
+            elif all(r < -TOLERANCE - 1e-9 for r in residuals):
                 direction = "increase"
             elif all(abs(e) <= TOLERANCE + 1e-9 for e in errors):
                 direction = "hold"
@@ -137,7 +152,7 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                 if not persistent:
                     room["direction"] = "observe"
                     room["persistence_guard"] = True
-            elif direction == "hold" and any(abs(b["errors"][rid]) > TOLERANCE + 1e-9 for b in evidence):
+            elif direction == "hold" and any(abs(b["residuals"][rid]) > TOLERANCE + 1e-9 or abs(b["errors"][rid]) > TOLERANCE + 1e-9 for b in evidence):
                 room["direction"] = "observe"
                 room["persistence_guard"] = True
         effect = latest_effect(topology, series, now, journal, since, zid, row["rooms"])
@@ -152,9 +167,14 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                 if summary:
                     room["learning"] = summary
         gate_status, sign, _, _ = gate(topology, series, journal, zid, now, since)
-        if effect["status"] == "awaiting_effect" or any(r.get("effect_guard") for r in row["rooms"].values()):
+        if effect.get("group_pending") or effect["status"] == "awaiting_effect" or any(r.get("effect_guard") for r in row["rooms"].values()):
             gate_status = "adjustment_review_required"
         row["curve_gate"] = gate_status
+        if gate_status in ("eligible","near_targets"):
+            row["balance_hours"] = 24
+            for room in row["rooms"].values():
+                if room["direction"] in ("increase","decrease"):
+                    room["direction"] = "observe"
         if gate_status == "eligible":
             row["common_direction"] = "review_supply"
             row["common_supply_direction"] = "lower" if sign > 0 else "raise"

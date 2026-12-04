@@ -3,7 +3,7 @@ from datetime import datetime
 from .calculations import balancing_capability
 from .topology import temperature_conflicts
 from .weather_history import daily_observations, valid, DAY, SLOT
-from .advice_persistence import blocks, comparable_weather, common_persistent
+from statistics import mean
 
 TOLERANCE = 0.3
 EPS = 1e-9
@@ -81,32 +81,53 @@ def common_sign(row):
     return 0
 
 
+def balanced_hours(rooms, series, start, end):
+    """24 complete hourly bins; >=11/12 aligned slots each, no observed imbalance."""
+    ids = [r["id"] for r in rooms]
+    areas = [r.get("area_m2") for r in rooms]
+    weights = areas if all(valid(a) and a > 0 for a in areas) else [1]*len(ids)
+    outdoor = series.get("__outdoor__", {})
+    hours = []
+    for begin in range(start, end, 3600):
+        keys = [str(s) for s in range(begin, begin+3600, SLOT)
+                if valid(outdoor.get(str(s))) and all(valid(series.get(i, {}).get(str(s))) for i in ids)]
+        if len(keys) < 11:
+            return "balance_data_required", []
+        errors = []
+        for k in keys:
+            e = [series[i][k]-r["target_c"] for i,r in zip(ids,rooms)]
+            common = sum(v*w for v,w in zip(e,weights))/sum(weights)
+            if any(abs(v-common)>TOLERANCE+EPS for v in e):
+                return "balance_required", []
+            errors.append(e)
+        hours.append({"coverage":len(keys)/12, "errors":[mean(e[i] for e in errors) for i in range(len(ids))],
+                      "outdoor":mean(outdoor[k] for k in keys)})
+    return "observed", hours
+
+
 def gate(topology, series, journal, zone_id, now, since):
     rooms, last = group_inputs(topology, zone_id, journal)
     if rooms is None or not valid(since):
         return "balance_data_required", None, rooms, last
     end = int(now) // SLOT * SLOT
-    start = end - SETTLING
-    if last is not None and last > start:
+    start = end - DAY
+    mids = {m["id"]: m["zone_id"] for m in topology["manifolds"]}
+    changes = [datetime.fromisoformat(j["timestamp"]).timestamp() for j in journal
+               if mids.get(j["manifold_id"]) in coupled_zones(topology, zone_id)
+               and j["phase"] in ("before","after","adjustment")]
+    if (last is not None and last > start) or (changes and max(changes) > end-SETTLING):
         return "settling", None, rooms, last
-    rows = daily_observations(rooms, series, series.get("__outdoor__", {}), end, since=since, days=2)
-    if len(rows) != 2 or any(r["coverage"] < .9 for r in rows):
+    if since > start:
         return "balance_data_required", None, rooms, last
-    if any(not balanced_day(r) for r in rows):
-        return "balance_required", None, rooms, last
-    outdoor = [r["outdoor_c"] for r in rows]
-    if abs(outdoor[0] - outdoor[1]) > 2 or max(outdoor) >= min(r["target_c"] for r in rooms) - 3:
+    status, hours = balanced_hours(rooms, series, start, end)
+    if status != "observed":
+        return status, None, rooms, last
+    if max(h["outdoor"] for h in hours) >= min(r["target_c"] for r in rooms)-3:
         return "weather_not_comparable", None, rooms, last
-    evidence = blocks(rooms, series, start)
-    if evidence is None:
-        return "balance_data_required", None, rooms, last
-    if not comparable_weather(evidence):
-        return "weather_not_comparable", None, rooms, last
-    signs = [common_sign(r) for r in rows]
-    if signs[0] and signs[0] == signs[1]:
-        if not common_persistent(evidence, signs[0]):
-            return "common_not_persistent", None, rooms, last
-        return "eligible", signs[0], rooms, last
-    if all(abs(e) <= TOLERANCE + EPS for r in rows for e in r["room_errors_c"].values()):
+    if all(all(e>TOLERANCE+EPS for e in h["errors"]) for h in hours):
+        return "eligible", 1, rooms, last
+    if all(all(e<-TOLERANCE-EPS for e in h["errors"]) for h in hours):
+        return "eligible", -1, rooms, last
+    if all(all(abs(e)<=TOLERANCE+EPS for e in h["errors"]) for h in hours):
         return "near_targets", None, rooms, last
-    return "no_common_error", None, rooms, last
+    return "common_not_persistent", None, rooms, last

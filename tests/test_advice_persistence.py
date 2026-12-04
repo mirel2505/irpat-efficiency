@@ -45,6 +45,19 @@ class PersistenceTests(unittest.TestCase):
         r=self.advice(self.data(lambda s:20 if s%86400<64800 else 23,lambda s:20 if s%86400<64800 else 23))
         self.assertEqual(r["curve_gate"],"common_not_persistent")
         self.assertNotIn("common_direction",r)
+    def test_relative_even_when_all_below_or_above_target(self):
+        for a,b in ((21,19),(25,23)):
+            r=self.advice(self.data(lambda s:a,lambda s:b))
+            self.assertEqual(r["rooms"][self.a]["direction"],"decrease")
+            self.assertEqual(r["rooms"][self.b]["direction"],"increase")
+            self.assertNotIn("common_direction",r)
+    def test_supply_after_only_24_hours(self):
+        d=self.data(lambda s:21,lambda s:21)
+        d={k:{s:v for s,v in x.items() if int(s)>=86400} for k,x in d.items()}
+        r=recommendations(self.t,d,172800,[],86400)[self.z]
+        self.assertEqual(r["common_supply_direction"],"raise")
+        self.assertEqual(r["balance_hours"],24)
+        self.assertEqual(r["hours"],24)
     def test_three_blocks_and_neutral(self):
         d=self.data(lambda s:23 if s%86400<64800 else 22,lambda s:21 if s%86400<64800 else 22)
         r=self.advice(d)

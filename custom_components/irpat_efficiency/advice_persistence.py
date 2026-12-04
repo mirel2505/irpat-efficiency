@@ -45,8 +45,8 @@ def directional_evidence(rows,rid,direction):
     reversal=False
     for start in (0,4):
         day=rows[start:start+4]
-        counts.append(sum(sign*b["errors"][rid]>TOLERANCE+EPS and sign*b["residuals"][rid]>TOLERANCE+EPS for b in day))
-        reversal |= any(sign*b["errors"][rid]<-TOLERANCE-EPS or sign*b["residuals"][rid]<-TOLERANCE-EPS for b in day)
+        counts.append(sum(sign*b["residuals"][rid]>TOLERANCE+EPS for b in day))
+        reversal |= any(sign*b["residuals"][rid]<-TOLERANCE-EPS for b in day)
     return min(counts)>=3 and not reversal,counts
 
 def common_persistent(rows,sign):

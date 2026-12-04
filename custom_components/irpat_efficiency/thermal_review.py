@@ -3,7 +3,7 @@ from datetime import datetime
 
 from .calculations import balancing_capability
 from .climate_curve import diagnose_curve, finite
-from .curve_gate import gate, balanced_day, SETTLING
+from .curve_gate import gate, balanced_day, balanced_hours, SETTLING
 from .inertia import cooling_drift
 from .topology import temperature_conflicts
 from .weather_history import daily_observations
@@ -70,7 +70,9 @@ def review_curve(topology, series, journal, zone_id, end, starts, *, now, since,
                 rooms, series, series.get('__outdoor__', {}), end, since=since)}
             if last is not None and min(starts) < last + SETTLING:
                 result = {'status': 'settling', 'direction': None, 'days': 0}
-            elif not all(s in grouped and balanced_day(grouped[s]) for s in starts):
+            elif any(balanced_hours(rooms, series, s, s+DAY)[0] == 'balance_data_required' for s in starts):
+                result = {'status': 'balance_data_required', 'direction': None, 'days': 0}
+            elif not all(s in grouped and balanced_day(grouped[s]) and balanced_hours(rooms, series, s, s+DAY)[0] == 'observed' for s in starts):
                 result = {'status': 'balance_required', 'direction': None, 'days': 0}
             else:
                 result = diagnose_curve([{**grouped[s], 'comparable': True} for s in starts],
