@@ -7,7 +7,7 @@ from uuid import uuid4
 from .const import DOMAIN
 
 GENERATION_KEY = "beta_storage_generation"
-STORE_KINDS = ("reports", "journal", "profiles", "history", "defrost", "energy", "fuel", "modes", "configuration_draft")
+STORE_KINDS = ("reports", "journal", "profiles", "history", "defrost", "energy", "fuel", "modes", "configuration_draft", "intelligence")
 
 
 def generation(entry):

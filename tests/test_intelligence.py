@@ -1,0 +1,30 @@
+import unittest
+from custom_components.irpat_efficiency.intelligence import make_report,summary,append_report
+
+class IntelligenceTests(unittest.TestCase):
+    def test_partial_hour_and_relative_flow_provenance(self):
+        t={"rooms":[{"id":"r","name":"Room","heating_target_c":22}],
+           "sources":[],"manifolds":[{"id":"m","name":"M"}],
+           "circuits":[{"id":"c","manifold_id":"m"}]}
+        rows={"0":{"rooms":{"r":21.7},"telemetry":{},"modes":{},"metrics":{}},
+              "300":{"rooms":{"r":22.4},"telemetry":{},"modes":{},"metrics":{}}}
+        journal=[{"id":"a","timestamp":"1970-01-01T00:01:00+00:00","phase":"observation","manifold_id":"m","flows_lmin":{"c":1}}]
+        r=make_report(t,"epoch",0,rows,journal,{})
+        self.assertEqual(r["rooms"]["r"]["heating"]["within"],1)
+        self.assertEqual(r["sample_count"],2)
+        self.assertEqual(r["hydraulics"]["m"]["last_manual"]["flows_lmin"],{"c":1})
+        s=summary([r],3600)["24h"]
+        self.assertEqual(s["hours"],1)
+        self.assertEqual(s["rooms"][0]["within_fraction"],.5)
+        self.assertAlmostEqual(s["rooms"][0]["coverage"],2/12)
+        self.assertEqual(append_report([r],r),[r])
+    def test_repeated_recommendation_is_aggregated_and_epochs_separate(self):
+        t={"rooms":[{"id":"r","name":"Room","heating_target_c":22}]}
+        advice={"z":{"name":"Z","status":"review_conditions","rooms":{"r":{"direction":"increase"}}}}
+        a=make_report(t,"a",0,{},[],advice)
+        b=make_report(t,"a",3600,{},[],advice)
+        c=make_report(t,"b",7200,{},[],advice)
+        s=summary([a,b,c],10800)["all"]
+        self.assertEqual(len(s["recommendations"]),2)
+        self.assertEqual(s["recommendations"][0]["hours"],2)
+        self.assertEqual(s["hours"],3)

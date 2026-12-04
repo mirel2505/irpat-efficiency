@@ -135,6 +135,15 @@ class RoomHistory:
             except Exception:
                 self.save_failed = True
                 _LOGGER.exception("Could not persist room history")
+            runtime = self.hass.data.get(DOMAIN, {})
+            monitor = runtime.get("intelligence_monitors", {}).get(self.entry.entry_id)
+            journal = runtime.get("journals", {}).get(self.entry.entry_id)
+            if monitor and journal:
+                try:
+                    await monitor.async_observe(topology, fingerprint, dt_util.utcnow().timestamp(),
+                                                values, rooms, self, journal)
+                except Exception:
+                    _LOGGER.exception("Could not save hourly intelligence report")
             if self.entry.options.get("local_alerts") is True:
                 try:
                     self.notify_local(topology, rooms)

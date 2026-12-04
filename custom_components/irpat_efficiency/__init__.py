@@ -21,6 +21,7 @@ _COMPONENTS = (
     ("defrost_monitors", "async_start", "async_stop"),
     ("energy_monitors", "async_start", "async_stop"),
     ("mode_monitors", "async_start", "async_stop"),
+    ("intelligence_monitors", "async_load", "async_close"),
 )
 
 
@@ -34,6 +35,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from .energy_monitor import EnergyMonitor
     from .mode_monitor import ModeMonitor
     from .report_store import ReportStore
+    from .intelligence_monitor import IntelligenceMonitor
     from homeassistant.helpers.storage import Store
 
     runtime = hass.data.setdefault(DOMAIN, {})
@@ -53,6 +55,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         lambda: DefrostMonitor(hass, entry),
         lambda: EnergyMonitor(hass, entry),
         lambda: ModeMonitor(hass, entry),
+        lambda: IntelligenceMonitor(hass, entry),
     )
     created = []
     starting.add(eid)

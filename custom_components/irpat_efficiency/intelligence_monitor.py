@@ -1,0 +1,80 @@
+"""Local hourly journal, collected without opening the panel."""
+from copy import deepcopy
+from homeassistant.helpers.storage import Store
+from .storage_identity import storage_key
+from .const import DOMAIN
+from .intelligence import HOUR,SLOT,RETENTION,append_report,make_report,summary
+from .hybrid_evidence import read_modes
+from .telemetry_reader import read_telemetry
+from .live_diagnostics import live_diagnostics
+
+class IntelligenceMonitor:
+    def __init__(self,hass,entry):
+        self.hass=hass
+        self.entry=entry
+        self.store=Store(hass,1,storage_key(entry,"intelligence"))
+        self.reports=[]
+        self.pending={}
+        self.start=None
+        self.topology=None
+        self.epoch=None
+        self.changed=False
+        self.save_failed=False
+        self.closed=False
+
+    async def async_load(self):
+        stored=await self.store.async_load()
+        if stored is not None:
+            rows=stored.get("reports") if isinstance(stored,dict) else None
+            if not isinstance(rows,list) or any(not isinstance(r,dict) or not isinstance(r.get("start"),int) for r in rows):
+                raise ValueError("invalid_intelligence_store")
+            self.reports=rows[-RETENTION:]
+
+    async def async_observe(self,topology,epoch,stamp,values,rooms,history,journal):
+        if self.closed:
+            return
+        hour=int(stamp)//HOUR*HOUR
+        if self.start is not None and hour<self.start:
+            return
+        if self.start is not None and hour>self.start:
+            # Finalize only the observed hour. Never invent hours during downtime.
+            same=self.epoch==epoch and not self.changed
+            end=self.start+HOUR
+            advice=history.advice(self.topology,journal.entries,journal.reviews) if (
+                same and hour==end and stamp-end<SLOT and not history.save_failed) else {}
+            report=make_report(self.topology,self.epoch,self.start,self.pending,journal.entries,advice,
+                               configuration_changed=self.changed)
+            updated=append_report(self.reports,report)
+            try:
+                await self.store.async_save({"reports":updated})
+            except Exception:
+                self.save_failed=True
+                raise
+            self.reports=updated
+            self.save_failed=False
+            self.pending={}
+            self.start=None
+        if self.start is None or self.epoch!=epoch:
+            self.changed=self.start==hour
+            self.start=hour
+            self.epoch=epoch
+            self.topology=deepcopy(topology)
+            self.pending={}
+        telemetry=read_telemetry(self.hass,topology)
+        self.pending[str(int(stamp)//SLOT*SLOT)]={
+            "rooms":dict(values),
+            "telemetry":{":".join(s[k] for k in ("group","owner_id","role")):
+                {k:s.get(k) for k in ("value","unit","status")} for s in telemetry},
+            "modes":read_modes(self.hass,topology,stamp),
+            "metrics":live_diagnostics(topology,telemetry,rooms,stamp)["sources"]}
+
+    def overview(self,now,offset=0,limit=24):
+        end=int(now)//HOUR*HOUR
+        rows=[r for r in reversed(self.reports) if end-RETENTION*HOUR<=r["start"]<end]
+        return {"reports":deepcopy(rows[offset:offset+limit]),"total":len(rows),
+                "next_offset":offset+limit if offset+limit<len(rows) else None,
+                "summary":summary(rows[::-1],now),"retention_days":90,
+                "save_failed":self.save_failed,"partial_hour_saved":False}
+
+    async def async_close(self):
+        self.closed=True

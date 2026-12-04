@@ -3,7 +3,7 @@ from .topology import COLLECTIONS
 
 STATUSES = ("reported", "unavailable", "stale", "future", "invalid")
 RESOURCES = ("report_stores", "journals", "profiles", "histories",
-             "defrost_monitors", "energy_monitors", "mode_monitors")
+             "defrost_monitors", "energy_monitors", "mode_monitors", "intelligence_monitors")
 
 def counts(readings):
     result = dict.fromkeys((*STATUSES, "other"), 0)
@@ -21,6 +21,7 @@ def summarize(topology, rooms, telemetry, runtime, entry_id):
     journal = runtime.get("journals", {}).get(entry_id)
     reports = runtime.get("report_stores", {}).get(entry_id)
     profiles = runtime.get("profiles", {}).get(entry_id)
+    intelligence = runtime.get("intelligence_monitors", {}).get(entry_id)
     def flag(obj, name):
         return bool(getattr(obj, name, False)) if obj is not None else None
     def size(obj, name):
@@ -42,6 +43,8 @@ def summarize(topology, rooms, telemetry, runtime, entry_id):
             "current_configuration": history.configuration_hash == history.fingerprint(topology) if history else None,
         },
         "storage": {
+            "hourly_reports": size(intelligence,"reports"),
+            "hourly_save_failed": flag(intelligence,"save_failed"),
             "electricity_save_failed": flag(energy, "save_failed"),
             "fuel_save_failed": flag(energy, "fuel_save_failed"),
             "defrost_save_failed": flag(getattr(defrost, "journal", None), "save_failed"),

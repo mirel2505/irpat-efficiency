@@ -763,6 +763,22 @@ def ws_weekly_report(hass, connection, msg):
     connection.send_result(msg["id"],result)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/intelligence",
+    vol.Required("entry_id"): str,
+    vol.Optional("offset", default=0): vol.All(int, vol.Range(min=0,max=2160)),
+})
+@websocket_api.require_admin
+@callback
+def ws_intelligence(hass, connection, msg):
+    runtime=hass.data.get(DOMAIN,{})
+    monitor=runtime.get("intelligence_monitors",{}).get(msg["entry_id"])
+    if monitor is None or msg["entry_id"] not in runtime.get("active_entries",set()):
+        connection.send_error(msg["id"],"invalid_reference","No active installation")
+        return
+    connection.send_result(msg["id"],monitor.overview(dt_util.utcnow().timestamp(),msg["offset"]))
+
+
 async def async_register(hass):
     """Register the API and static asset once per HA runtime."""
     runtime = hass.data[DOMAIN]
@@ -779,6 +795,7 @@ async def async_register(hass):
         websocket_api.async_register_command(hass, ws_configuration_action)
         websocket_api.async_register_command(hass, ws_configuration_backup)
         websocket_api.async_register_command(hass, ws_weekly_report)
+        websocket_api.async_register_command(hass, ws_intelligence)
         websocket_api.async_register_command(hass, ws_overview)
         websocket_api.async_register_command(hass, ws_journal_append)
         websocket_api.async_register_command(hass, ws_adjustment_review)
