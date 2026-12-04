@@ -60,7 +60,7 @@ def hydraulic_snapshot(topology,journal,start,end):
 def make_report(topology,epoch,start,samples,journal,advice,*,configuration_changed=False):
     """Only samples of this hour/configuration; no interpolation or cumulative-meter sums."""
     end=start+HOUR
-    rows=[v for k,v in sorted(samples.items()) if start<=int(k)<end]
+    rows=[v for k,v in sorted(samples.items(),key=lambda item:int(item[0])) if start<=int(k)<end]
     rooms={}
     for r in topology.get("rooms",[]):
         rid=r["id"]
@@ -143,7 +143,9 @@ def summary(reports,now):
                     k=(rid,mode,r["epoch"])
                     out=rooms.setdefault(k,{"id":rid,"name":v["name"],"mode":mode,
                          "target_c":m.get("target_c"),"tolerance_c":m.get("tolerance_c"),
-                         "count":0,"expected":0,"within":0,"sum":0.0})
+                         "count":0,"expected":0,"within":0,"sum":0.0,
+                         "first":r["start"],"last":r["start"]})
+                    out["last"]=r["start"]
                     out["count"]+=m["count"]
                     out["expected"]+=m["expected"]
                     out["within"]+=m.get("within",0)

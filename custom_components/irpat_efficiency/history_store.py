@@ -57,9 +57,9 @@ class RoomHistory:
         return {mode: zone_diagnostics(topology, self.data, now, journal, since, mode)
                 for mode in ("heating", "cooling")}
 
-    def advice(self, topology, journal, reviews=()):
+    def advice(self, topology, journal, reviews=(), *, now=None):
         since = self.configuration_since if self.configuration_hash == self.fingerprint(topology) and not self.save_failed else None
-        return recommendations(topology, self.data, dt_util.utcnow().timestamp(), journal, since, reviews)
+        return recommendations(topology, self.data, dt_util.utcnow().timestamp() if now is None else now, journal, since, reviews)
 
     def outdoor_overview(self, topology):
         entity_id = topology.get("outdoor_entity_id")
@@ -117,8 +117,8 @@ class RoomHistory:
                         and 0 <= reading["age_seconds"] <= MAX_REPORT_AGE_SECONDS
                         and reading["temperature_c"] is not None):
                     values[OUTDOOR_KEY] = reading["temperature_c"]
+            stamp = dt_util.utcnow().timestamp()
             if len(topology.get("sources", [])) > 1:
-                stamp = dt_util.utcnow().timestamp()
                 # Invalid snapshots overwrite any earlier evidence in the same slot.
                 values.update({mode_key(s["id"]): -1 for s in topology["sources"]})
                 values.update(isolation_samples(topology, read_modes(self.hass, topology, stamp),
@@ -126,7 +126,7 @@ class RoomHistory:
             try:
                 saved = await save_sample(self.store, self.data, self.configuration_hash,
                                           self.configuration_since, fingerprint,
-                                          dt_util.utcnow().timestamp(), values, archive=self.daily_archive)
+                                          stamp, values, archive=self.daily_archive)
                 self.data = saved["rooms"]
                 self.daily_archive = saved["daily_archive"]
                 self.configuration_hash = saved["configuration_hash"]
@@ -140,7 +140,7 @@ class RoomHistory:
             journal = runtime.get("journals", {}).get(self.entry.entry_id)
             if monitor and journal:
                 try:
-                    await monitor.async_observe(topology, fingerprint, dt_util.utcnow().timestamp(),
+                    await monitor.async_observe(topology, f"{fingerprint}:{self.configuration_since}", stamp,
                                                 values, rooms, self, journal)
                 except Exception:
                     _LOGGER.exception("Could not save hourly intelligence report")

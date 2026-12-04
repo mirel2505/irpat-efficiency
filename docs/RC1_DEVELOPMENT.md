@@ -68,3 +68,20 @@ statistics, distinct evaluated effects, and candidate/pending directions.
 Dedicated native tests verify partial-hour recovery, committed-report reload
 and administrator boundary. Dedicated Chromium tests exercise the journal and
 Romanian default with HA configured in English.
+
+
+## Final audit — common guard, historical review compatibility, report cutoff
+
+Home and Expert share the same pending-hydraulic-adjustment guard across
+coupled zones; an Expert offset cannot contradict the current common-error
+direction. A new review of the same snapshot is allowed when changing from
+the previous absolute-error criterion to the relative-error criterion.
+Legacy reviews are preserved, not silently rewritten or counted as relative
+training examples. Hourly analysis is evaluated as of the completed hour
+boundary, excluding subsequent manual observations and reviews. Sampling
+uses a single timestamp for history and the hourly collector, with distinct
+configuration epochs even after returning to an earlier topology.
+Remaining limitations: no arbitrary source parameters beyond the configured
+telemetry roles, no independent hourly fuel/electricity delta ledger (counter
+statistics are indices; existing energy ledger remains authoritative), no
+retroactive intelligence report creation, and no direct HA Control access.

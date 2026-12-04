@@ -3,7 +3,7 @@ from copy import deepcopy
 from homeassistant.helpers.storage import Store
 from .storage_identity import storage_key
 from .const import DOMAIN
-from .intelligence import HOUR,SLOT,RETENTION,append_report,make_report,summary,hydraulic_history
+from .intelligence import HOUR,SLOT,RETENTION,append_report,make_report,summary,hydraulic_history,stamp as journal_stamp
 from .hybrid_evidence import read_modes
 from .telemetry_reader import read_telemetry
 from .live_diagnostics import live_diagnostics
@@ -53,7 +53,10 @@ class IntelligenceMonitor:
             # Finalize only the observed hour. Never invent hours during downtime.
             same=self.epoch==epoch and not self.changed
             end=self.start+HOUR
-            advice=history.advice(self.topology,journal.entries,journal.reviews) if (
+            # Freeze recommendations at the completed hour boundary, not the next sample.
+            entries=[r for r in journal.entries if journal_stamp(r) is not None and journal_stamp(r)<end]
+            reviews=[r for r in journal.reviews if r.get("reviewed_at",float("inf"))<end]
+            advice=history.advice(self.topology,entries,reviews,now=end) if (
                 same and hour==end and stamp-end<SLOT and not history.save_failed) else {}
             report=make_report(self.topology,self.epoch,self.start,self.pending,journal.entries,advice,
                                configuration_changed=self.changed)
