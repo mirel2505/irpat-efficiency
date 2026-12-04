@@ -39,7 +39,7 @@ def zone_weather(topology, series, end, since):
     return result
 
 
-def review_curve(topology, series, journal, zone_id, end, starts, *, now, since, reviewed=False):
+def review_curve(topology, series, journal, zone_id, end, starts, *, now, since, reviewed=False, reviews=()):
     """Recompute selected disjoint windows; manual review is not mode evidence."""
     if reviewed is not True:
         raise ValueError('review_required')
@@ -63,7 +63,11 @@ def review_curve(topology, series, journal, zone_id, end, starts, *, now, since,
     if capability == 'monitor_only':
         result = {'status': 'monitor_only', 'direction': None, 'days': 0}
     else:
-        status, _, rooms, last = gate(topology, series, journal, zone_id, now, since)
+        status, sign, rooms, last = gate(topology, series, journal, zone_id, now, since)
+        if status == 'eligible':
+            from .balance_advice import pending_supply_review
+            if pending_supply_review(topology,series,now,journal,since,zone_id,rooms,reviews):
+                status='adjustment_review_required'
         if status != 'eligible':
             result = {'status': status, 'direction': None, 'days': 0}
         else:
@@ -78,6 +82,8 @@ def review_curve(topology, series, journal, zone_id, end, starts, *, now, since,
             else:
                 result = diagnose_curve([{**grouped[s], 'comparable': True} for s in starts],
                                         capability=capability, mode='heating')
+                if result['direction'] in ('raise','lower') and result['direction'] != ('raise' if sign<0 else 'lower'):
+                    result={'status':'inconclusive','direction':None,'days':result['days']}
     return {**result, 'zone_id': zone_id, 'reviewed_by_user': True, 'advisory_only': True}
 
 

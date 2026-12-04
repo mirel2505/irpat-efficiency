@@ -116,3 +116,13 @@ class ThermalReviewTests(unittest.TestCase):
         result=self.curve()
         self.assertEqual(result["status"],"balance_data_required")
         self.assertIsNone(result["direction"])
+
+
+    def test_expert_blocks_pending_adjustment_even_after_24h_balance(self):
+        now=6*86400
+        self.s[self.r]=dict.fromkeys((str(s) for s in range(0,now+300,300)),21)
+        self.s["__outdoor__"]=dict.fromkeys(self.s[self.r],2)
+        journal=[{"manifold_id":self.m,"phase":"adjustment","timestamp":datetime.fromtimestamp(now-2*86400,timezone.utc).isoformat()}]
+        result=review_curve(self.t,self.s,journal,self.z,now,[now-86400],now=now,since=0,reviewed=True)
+        self.assertEqual(result["status"],"adjustment_review_required")
+        self.assertIsNone(result["direction"])

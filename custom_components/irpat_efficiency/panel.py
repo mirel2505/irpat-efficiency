@@ -434,7 +434,7 @@ def ws_curve_review(hass, connection, msg):
         topology, history, journal = _thermal_review_inputs(hass, msg["entry_id"])
         result = review_curve(topology, history.data, journal.entries, msg["zone_id"],
                               msg["end"], msg["starts"], now=dt_util.utcnow().timestamp(),
-                              since=history.configuration_since, reviewed=msg["reviewed"])
+                              since=history.configuration_since, reviewed=msg["reviewed"], reviews=journal.reviews)
     except ValueError as exc:
         connection.send_error(msg["id"], "invalid_review", str(exc))
         return

@@ -23,6 +23,22 @@ TOLERANCE = 0.3
 MAX_WEATHER_CHANGE = 2.0
 
 
+def pending_supply_review(topology, series, now, journal, since, zone_id, group_rooms, reviews=()):
+    """Shared guard for Home and Expert, including a different coupled zone."""
+    zones=coupled_zones(topology,zone_id)
+    mids={m["id"]:m["zone_id"] for m in topology["manifolds"]}
+    events=intervention_events([r for r in journal if mids.get(r["manifold_id"]) in zones])
+    if not events:
+        return False
+    last=max(events,key=lambda r:datetime.fromisoformat(r["timestamp"]).timestamp())
+    at=datetime.fromisoformat(last["timestamp"]).timestamp()
+    if now < (int(at)//SLOT+1)*SLOT+3*DAY:
+        return True
+    owner=mids[last["manifold_id"]]
+    effect=enrich_effect(latest_effect(topology,series,now,journal,since,owner,{r["id"]:{} for r in group_rooms}),reviews,since)
+    return effect["status"]=="review_evidence_changed" or (effect["status"]=="observed_effect" and not effect.get("saved_review"))
+
+
 def recommendations(topology, series, now, journal, since, reviews=()):
     """Return reasons to wait or a directional hypothesis for each heating zone."""
     end = int(now) // SLOT * SLOT
@@ -82,10 +98,8 @@ def recommendations(topology, series, now, journal, since, reviews=()):
             row["balance_hours"] = 24
             if gate_status=="eligible":
                 row["supply_candidate"]="lower" if sign>0 else "raise"
-                if interventions:
-                    latest=max(datetime.fromisoformat(x["timestamp"]).timestamp() for x in interventions)
-                    row["supply_pending_adjustment"]=now < (int(latest)//SLOT+1)*SLOT+3*DAY
-        if gate_status in ("eligible", "near_targets") and not interventions:
+                row["supply_pending_adjustment"]=pending_supply_review(topology,series,now,journal,since,zid,group_rooms,reviews)
+        if gate_status in ("eligible", "near_targets"):
             day = daily_observations(group_rooms, series, series.get("__outdoor__",{}), end,
                                      since=since, days=1)[0]
             row.update(status="review_conditions", hours=24, window_start=end-DAY, balance_hours=24,
@@ -97,7 +111,13 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                     "mean_error_c":error,"relative_error_c":error-day["common_error_c"],
                     "circuits":[dict(id=c["id"],position=c["position"],manifold_id=c["manifold_id"])
                                 for c in circuits if c["room_id"]==rid]}
-            if gate_status == "eligible":
+            effect=enrich_effect(latest_effect(topology,series,now,journal,since,zid,row["rooms"]),reviews,since)
+            if effect["status"]=="observed_effect" and "saved_review" not in effect:
+                effect={**effect,"review_token":effect_token(effect)}
+            apply_effect_guard(row,effect)
+            if row.get("supply_pending_adjustment"):
+                row["curve_gate"]="adjustment_review_required"
+            elif gate_status == "eligible":
                 row["common_direction"] = "review_supply"
                 row["common_supply_direction"] = "lower" if sign > 0 else "raise"
             continue
@@ -180,7 +200,7 @@ def recommendations(topology, series, now, journal, since, reviews=()):
         for room in row["rooms"].values():
             if len(room["circuits"]) == 1:
                 summary = learning_summary(reviews, since, room["circuits"][0]["id"],
-                                           room["direction"], row["outdoor_means_c"][-1])
+                                           room["direction"], row["outdoor_means_c"][-1], relative_only=True)
                 if summary:
                     room["learning"] = summary
         gate_status, sign, _, _ = gate(topology, series, journal, zid, now, since)
