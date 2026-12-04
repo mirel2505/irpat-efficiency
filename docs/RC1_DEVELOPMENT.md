@@ -50,3 +50,21 @@ with a browser-local language toggle. Native HA configuration dialogs still
 follow HA's language preference. The journal's new API is administrator-only;
 HA Control does not yet expose it. No device writes, new automatic controls,
 publication, or migration of the live installation.
+
+
+## Increment 4 — after 24 hours, explain pending adjustment protection
+
+The source-level directional candidate uses 24 hours of synchronized
+relative balance and consistent hourly common error outside ±0.3°C, even
+if one room is already within its absolute tolerance. A candidate is visible
+after 24 h, but an active hydraulic trial is separately marked pending
+(48 h settling plus 24 h observation), so it does not become an unqualified
+instruction to change the supply before evaluating the earlier trial.
+Changed normalized flow distribution in a subsequent ordinary manual
+observation (at least 0.05 L/min) resets evidence conservatively; it is not
+proof of physical valve manipulation. No unconfirmed change is used as
+a successful training example. The report UI now exposes period telemetry
+statistics, distinct evaluated effects, and candidate/pending directions.
+Dedicated native tests verify partial-hour recovery, committed-report reload
+and administrator boundary. Dedicated Chromium tests exercise the journal and
+Romanian default with HA configured in English.

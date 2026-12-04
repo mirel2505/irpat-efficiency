@@ -114,6 +114,7 @@ async def test_non_admin_cannot_read_or_modify(hass: HomeAssistant, hass_ws_clie
     ]
     commands.extend([
         {"type": f"{DOMAIN}/weekly_report", "entry_id":entry.entry_id, "mode":"heating"},
+        {"type": f"{DOMAIN}/intelligence", "entry_id":entry.entry_id},
         {"type": f"{DOMAIN}/configuration_backup", "entry_id": entry.entry_id, "revision":"invalid", "action":"export"},
         {"type": f"{DOMAIN}/intervention_add", "entry_id": entry.entry_id, "fields":{}},
         {"type": f"{DOMAIN}/local_alerts", "entry_id": entry.entry_id, "revision":"invalid", "previous":False, "enabled":True},
@@ -387,3 +388,38 @@ async def test_native_diagnostics_excludes_private_configuration(hass, enable_cu
     encoded=json.dumps(result).lower()
     for value in ("private","secret",entry.entry_id.lower(),r.lower(),"21.234"):
         assert value not in encoded
+
+
+async def test_hourly_journal_partial_hour_and_completed_report_survive_reload(hass,hass_ws_client,enable_custom_integrations):
+    from homeassistant.util import dt as dt_util
+    from custom_components.irpat_efficiency.history_store import RoomHistory
+    t,f=add_item(empty_topology(),"floors","Floor")
+    t,r=add_item(t,"rooms","Room",floor_id=f,heating_target_c=22)
+    entry=MockConfigEntry(domain=DOMAIN,title="Hourly",data={},options={"topology":t})
+    entry.add_to_hass(hass)
+    assert await async_setup_component(hass,DOMAIN,{})
+    await hass.async_block_till_done()
+    runtime=hass.data[DOMAIN]
+    now=int(dt_util.utcnow().timestamp())//3600*3600
+    epoch=RoomHistory.fingerprint(t)
+    async def observe(stamp,temp):
+        m=runtime["intelligence_monitors"][entry.entry_id]
+        await m.async_observe(t,epoch,stamp,{r:temp},{},runtime["histories"][entry.entry_id],runtime["journals"][entry.entry_id])
+    await observe(now-3600,21.7)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(runtime["intelligence_monitors"][entry.entry_id].pending)==1
+    await observe(now-3300,22.4)
+    await observe(now,22.0)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    client=await hass_ws_client(hass)
+    await client.send_json({"id":1,"type":f"{DOMAIN}/intelligence","entry_id":entry.entry_id})
+    result=await client.receive_json()
+    assert result["success"],result
+    data=result["result"]
+    assert data["total"]==1
+    assert data["reports"][0]["sample_count"]==2
+    assert data["reports"][0]["rooms"][r]["heating"]["within"]==1
+    assert data["summary"]["24h"]["hours"]==1
+    assert len(runtime["intelligence_monitors"][entry.entry_id].pending)==1

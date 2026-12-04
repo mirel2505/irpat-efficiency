@@ -88,11 +88,13 @@ def make_report(topology,epoch,start,samples,journal,advice,*,configuration_chan
     diagnostics={}
     for zid,a in advice.items():
         diagnostics[zid]={"name":a["name"],"status":a["status"],"curve_gate":a.get("curve_gate"),
+             "coverage":a.get("coverage"),"window_start":a.get("window_start"),"window_end":a.get("window_end"),
+             "common_errors_c":a.get("common_errors_c",[]),"outdoor_means_c":a.get("outdoor_means_c",[]),
              "supply_direction":a.get("common_supply_direction") or a.get("supply_candidate"),"supply_pending_adjustment":a.get("supply_pending_adjustment",False),"balance_hours":a.get("balance_hours"),
-             "rooms":{rid:{k:deepcopy(v[k]) for k in ("direction","mean_error_c","relative_error_c","learning","effect_guard") if k in v}
+             "rooms":{rid:{k:deepcopy(v[k]) for k in ("direction","mean_error_c","relative_error_c","learning","effect_guard","persistence_guard","supporting_blocks_per_day") if k in v}
                       for rid,v in a.get("rooms",{}).items()},
              "adjustment_effect":{k:deepcopy(v) for k,v in a.get("adjustment_effect",{}).items()
-                  if k in ("status","snapshot_id","outcome","room_id","circuit_id","before_error_c","after_error_c","saved_review")}}
+                  if k in ("status","snapshot_id","outcome","room_id","circuit_id","before_error_c","after_error_c","before_relative_error_c","after_relative_error_c","saved_review")}}
     return {"start":start,"end":end,"epoch":epoch,"sample_count":len(rows),"expected":12,
             "configuration_changed":configuration_changed,"rooms":rooms,
             "outdoor":stats([x["rooms"].get("__outdoor__") for x in rows]),
@@ -115,7 +117,25 @@ def summary(reports,now):
         rooms={}
         statuses=Counter()
         recommendations={}
+        telemetry={}
+        modes={}
+        effects={}
         for r in rows:
+            for t in r["telemetry"]:
+                k=(r["epoch"],t["group"],t["owner_id"],t["role"],t["unit"])
+                v=telemetry.setdefault(k,{"owner":t["owner"],"role":t["role"],"unit":t["unit"],
+                    "count":0,"sum":0.0,"min":None,"max":None,"on":0,"off":0,"expected":0})
+                n=t["numeric"]
+                v["expected"]+=12
+                v["count"]+=n["count"]
+                v["sum"]+=(n["mean"] or 0)*n["count"]
+                if n["count"]:
+                    v["min"]=n["min"] if v["min"] is None else min(v["min"],n["min"])
+                    v["max"]=n["max"] if v["max"] is None else max(v["max"],n["max"])
+                v["on"]+=t["on"];v["off"]+=t["off"]
+            for sid,mode in r["source_modes"].items():
+                v=modes.setdefault((r["epoch"],sid),{"name":mode["name"],"samples":Counter()})
+                v["samples"].update(mode["samples"])
             for rid,v in r["rooms"].items():
                 # Do not mix different targets or sensor configurations.
                 for mode in ("heating","cooling"):
@@ -130,6 +150,9 @@ def summary(reports,now):
                     out["sum"]+=(m["mean"] or 0)*m["count"]
             for zid,a in r["diagnostics"].items():
                 statuses[a["status"]]+=1
+                e=a.get("adjustment_effect",{})
+                if e.get("snapshot_id") and e.get("status")=="observed_effect":
+                    effects[(r["epoch"],e["snapshot_id"])]=dict(e,zone=a["name"],room=r["rooms"].get(e.get("room_id"),{}).get("name"))
                 items=[(rid,v["direction"]) for rid,v in a["rooms"].items() if v["direction"] in ("increase","decrease")]
                 if a["supply_direction"]:
                     items.append(("",a["supply_direction"]+("_pending" if a.get("supply_pending_adjustment") else "")))
@@ -143,10 +166,15 @@ def summary(reports,now):
             v["mean_c"]=total/v["count"] if v["count"] else None
             v["within_fraction"]=v["within"]/v["count"] if v["count"] and v["target_c"] is not None else None
             v["coverage"]=v["count"]/v["expected"] if v["expected"] else None
+        for v in telemetry.values():
+            total=v.pop("sum")
+            v["mean"]=total/v["count"] if v["count"] else None
         result[key]={"hours":len(rows),"expected_hours":n if key!="all" else (
                         (end-rows[0]["start"])//HOUR if rows else 0),
                      "sample_count":sum(r["sample_count"] for r in rows),"rooms":list(rooms.values()),
                      "diagnostic_statuses":dict(statuses),"recommendations":list(recommendations.values()),
+                     "telemetry":list(telemetry.values()),"source_modes":list(modes.values()),
+                     "adjustment_effects":list(effects.values()),
                      "manual_events":sum(len(m["events"]) for r in rows for m in r["hydraulics"].values())}
     return result
 

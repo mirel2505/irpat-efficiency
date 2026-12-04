@@ -89,6 +89,10 @@ MOCK = """({entry, language}) => {
           entry.building_reports.interventions ||= [];
           entry.building_reports.interventions.push({id:'work-1',...request.fields});
           return entry.building_reports.interventions.at(-1);
+        case 'irpat_efficiency/intelligence': {
+          const s={hours:1,expected_hours:24,manual_events:0,rooms:[{name:'Living',mode:'heating',mean_c:21,within_fraction:.5,coverage:.75}],recommendations:[{room:'Living',direction:'increase',hours:1,last:1700000000}],diagnostic_statuses:{review_conditions:1}};
+          return {summary:{'24h':s,'7d':s,'30d':s,all:s},reports:[],flow_history:[{name:'Manifold',current_at:'2026-11-26T12:00:00Z',current:[{position:1,value:1}],comparisons:[],total_previous:0}],next_offset:null};
+        }
         case 'irpat_efficiency/weekly_report':
           return {first:'2026-11-23',last:'2026-11-29',timezone:'Europe/Bucharest',mode:request.mode,
                   rooms:{r:{mean_c:21.5,min_c:20,max_c:22,within_observed:.75,coverage:.5}},
@@ -121,14 +125,15 @@ def run_case(browser, language, width, dark):
     page.route("http://irpat.test/**", lambda route: route.fulfill(
         content_type="text/html", body="<html><body style='margin:0'></body></html>"))
     page.goto("http://irpat.test/")
-    page.evaluate("(lang)=>localStorage.setItem('thermelyvo.language',lang)",language)
+    if not ro:
+        page.evaluate("()=>localStorage.setItem('thermelyvo.language','en')")
     page.add_style_tag(content=":root{--primary-text-color:" + ("#eee" if dark else "#222") +
                        ";--primary-background-color:" + ("#171717" if dark else "#fafafa") +
                        ";--card-background-color:" + ("#252525" if dark else "#fff") +
                        ";--secondary-text-color:" + ("#ccc" if dark else "#555") +
                        ";--secondary-background-color:#8882;--divider-color:#8886;--primary-color:#176f9e;--text-primary-color:#fff}")
     page.add_script_tag(path=str(PANEL))
-    page.evaluate(MOCK, {"entry": FIXTURE, "language": language})
+    page.evaluate(MOCK, {"entry": FIXTURE, "language": "en"})
     panel = page.locator("irpat-efficiency-panel")
     expect(panel.get_by_role("heading", name="Test installation", exact=True)).to_be_visible()
     before_demo=page.evaluate("window.requests.length")
@@ -251,6 +256,11 @@ def run_case(browser, language, width, dark):
     expect(panel.locator(".loop").get_by_text("0.00 l/min", exact=True)).to_be_visible()
     panel.get_by_role("button", name="Expert", exact=True).click()
     panel.locator("button[data-page=analysis]").click()
+    smart=panel.locator("details.journal").filter(has=page.get_by_text(word("Jurnal inteligent · rapoarte orare","Intelligence journal · hourly reports"),exact=True))
+    smart.locator("summary").first.click()
+    expect(smart.get_by_text(word("Crește debitul","Increase flow"),exact=False)).to_be_visible()
+    expect(smart.get_by_role("heading",name=word("Sinteză hidraulică și surse","Hydraulics and sources"))).to_be_visible()
+    smart.locator("summary").first.click()
     expect(panel.get_by_role("heading", name=word("Istoric degivrări","Defrost history"))).to_be_visible()
     expect(panel.get_by_text(word("Căldură extrasă: 0.300 kWh","Heat extracted: 0.300 kWh"),exact=True)).to_be_visible()
     expect(panel.get_by_text(word("Recuperare tur: 3.0 min","Supply recovery: 3.0 min"),exact=True)).to_be_visible()
@@ -319,7 +329,7 @@ def run_case(browser, language, width, dark):
     # The manifold itself may scroll horizontally, the document must not.
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "Page has horizontal overflow"
     assert not errors, errors
-    assert set(page.evaluate("window.requests.map(r=>r.type)")) <= {"irpat_efficiency/intervention_add","irpat_efficiency/weekly_report",
+    assert set(page.evaluate("window.requests.map(r=>r.type)")) <= {"irpat_efficiency/intervention_add","irpat_efficiency/weekly_report","irpat_efficiency/intelligence",
         "irpat_efficiency/overview", "irpat_efficiency/journal_append", "irpat_efficiency/manual_energy", "irpat_efficiency/room_chart", "irpat_efficiency/hybrid_cost",
         "irpat_efficiency/profile_review", "irpat_efficiency/export_data",
         "irpat_efficiency/configuration", "irpat_efficiency/configuration_action", "history/history_during_period"}
