@@ -5,6 +5,7 @@ from .topology import temperature_conflicts
 from .weather_history import daily_observations, valid, DAY, SLOT
 from statistics import mean
 from .flow_observations import intervention_events
+from .sensor_quality import quality_flags
 
 TOLERANCE = 0.3
 EPS = 1e-9
@@ -84,6 +85,8 @@ def common_sign(row):
 def balanced_hours(rooms, series, start, end):
     """24 complete hourly bins; >=11/12 aligned slots each, no observed imbalance."""
     ids = [r["id"] for r in rooms]
+    if quality_flags(series, ids, start, end):
+        return "balance_data_required", []
     areas = [r.get("area_m2") for r in rooms]
     weights = areas if all(valid(a) and a > 0 for a in areas) else [1]*len(ids)
     outdoor = series.get("__outdoor__", {})

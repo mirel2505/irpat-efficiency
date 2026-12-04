@@ -105,3 +105,37 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(r["status"],"review_conditions")
         self.assertEqual(r["weather_diagnostics"]["reasons"],[])
         self.assertEqual(r["rooms"][self.a]["direction"],"decrease")
+
+
+    def test_adaptive_known_weather_source(self):
+        self.t,_=add_item(self.t,"sources","Heat pump",source_type="heat_pump",zone_ids=[self.z])
+        d=self.data(lambda s:23+(s//86400)*.8,lambda s:21+(s//86400)*.8,lambda s:-5 if s<86400 else 0)
+        r=self.advice(d)
+        self.assertEqual(r["advice_basis"],"adaptive_relative")
+        self.assertEqual(r["rooms"][self.a]["direction"],"decrease")
+        self.assertEqual(r["rooms"][self.b]["direction"],"increase")
+        self.assertNotIn("common_direction",r)
+        self.assertNotIn("learning",r["rooms"][self.a])
+
+    def test_adaptive_refuses_unstable_residual_and_large_weather_change(self):
+        self.t,_=add_item(self.t,"sources","Heat pump",source_type="heat_pump",zone_ids=[self.z])
+        d=self.data(lambda s:23 if s<86400 else 24,lambda s:21 if s<86400 else 20,lambda s:-5 if s<86400 else 0)
+        self.assertEqual(self.advice(d)["status"],"weather_not_comparable")
+        d=self.data(lambda s:23,lambda s:21,lambda s:-7 if s<86400 else 0)
+        self.assertEqual(self.advice(d)["status"],"weather_not_comparable")
+
+    def test_adaptive_refuses_unproven_hybrid(self):
+        for kind in ("heat_pump","gas"):
+            self.t,_=add_item(self.t,"sources",kind,source_type=kind,zone_ids=[self.z])
+        r=self.advice(self.data(lambda s:23,lambda s:21,lambda s:-5 if s<86400 else 0))
+        self.assertEqual(r["status"],"weather_not_comparable")
+        self.assertEqual(r["adaptive_review"]["reason"],"source_or_mode_unconfirmed")
+
+    def test_spike_blocks_advice_without_rewriting_history(self):
+        d=self.data(lambda s:23,lambda s:21)
+        d[self.a]["600"]=0
+        r=self.advice(d)
+        self.assertEqual(r["status"],"sensor_quality_review")
+        self.assertEqual(r["sensor_quality"][self.a]["flags"],["isolated_spike"])
+        self.assertEqual(r["rooms"],{})
+        self.assertEqual(d[self.a]["600"],0)

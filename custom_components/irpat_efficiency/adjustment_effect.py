@@ -11,6 +11,7 @@ from .flow_observations import intervention_events
 from .journal import compare_snapshots
 from .hybrid_evidence import window_source
 from .weather_history import DAY, SLOT, valid
+from .sensor_quality import quality_flags
 
 SETTLE = 2 * DAY
 MIN_COVERAGE = .9
@@ -134,6 +135,8 @@ def latest_effect(topology, series, now, journal, since, zone_id, rooms):
     from .topology import temperature_conflicts
     if set(targets) & temperature_conflicts(topology):
         return result("configuration_changed", **info)
+    if quality_flags(series, targets, pre_start, pre_end) or quality_flags(series, targets, post_start, post_end):
+        return result("sensor_quality_review", **info)
     pre = _window(series, targets, pre_start)
     post = _window(series, targets, post_start)
     if not pre or not post:

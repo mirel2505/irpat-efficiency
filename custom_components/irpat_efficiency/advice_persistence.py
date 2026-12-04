@@ -103,3 +103,21 @@ def relative_observations(rows, room_ids):
                        "above_blocks_per_day": warm_counts, "below_blocks_per_day": cold_counts,
                        "min_coverage": min(b["coverage"] for b in rows)}
     return result
+
+
+def adaptive_directions(rows, diagnostic, room_ids):
+    """Experimental manual review only; require eight stable relative blocks."""
+    if rows is None or "low_heating_load" in diagnostic["reasons"]:
+        return {}
+    if (diagnostic["daily_difference_c"]>6+EPS
+            or any(p["difference_c"]>6+EPS for p in diagnostic["block_pairs"])
+            or any(b["outdoor_c"]>=diagnostic["heating_limit_c"] for b in rows)):
+        return {}
+    result={}
+    for rid in sorted(room_ids):
+        values=[b["residuals"][rid] for b in rows]
+        if max(values)-min(values)>.6+EPS:
+            continue
+        if all(v>TOLERANCE+EPS for v in values): result[rid]="decrease"
+        elif all(v<-TOLERANCE-EPS for v in values): result[rid]="increase"
+    return result

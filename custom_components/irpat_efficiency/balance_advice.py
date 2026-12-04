@@ -15,7 +15,9 @@ from .flow_observations import intervention_events
 from .thermal_balance import analyze_zone
 from .topology import temperature_conflicts
 from .weather_history import valid
-from .advice_persistence import blocks, comparable_weather, directional_evidence, weather_diagnostics, relative_observations
+from .sensor_quality import quality_flags
+from .hybrid_evidence import window_source
+from .advice_persistence import blocks, comparable_weather, directional_evidence, weather_diagnostics, relative_observations, adaptive_directions
 
 DAY = 86400
 SLOT = 300
@@ -94,6 +96,14 @@ def recommendations(topology, series, now, journal, since, reviews=()):
             continue
         gate_status, sign, group_rooms, _ = gate(topology, series, journal, zid, now, since)
         row["curve_gate"] = gate_status
+        if group_rooms is not None and valid(since):
+            quality = quality_flags(series, [r["id"] for r in group_rooms],
+                                    max(start, int((since+SLOT-1)//SLOT)*SLOT), end)
+            if quality:
+                row["sensor_quality"] = quality
+                row["status"] = "sensor_quality_review"
+                row["curve_gate"] = "balance_data_required"
+                continue
         if gate_status in ("eligible","near_targets"):
             row["balance_hours"] = 24
             if gate_status=="eligible":
@@ -156,17 +166,28 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                                          min(r["target_c"] for r in rooms) - 3,
                                          MAX_WEATHER_CHANGE)
         row["weather_diagnostics"] = diagnostic
-        if ("daily_weather_change" in diagnostic["reasons"]
-                or "low_heating_load" in diagnostic["reasons"]):
-            row["status"] = "weather_not_comparable"
+        adaptive = {}
+        weather_changed = bool(diagnostic["reasons"])
+        if weather_changed:
             row["relative_observations"] = relative_observations(evidence, local_ids)
-            continue
+            sources = [s for s in topology.get("sources", []) if set(s.get("zone_ids", [])) & group]
+            weather_mode = all(z["operating_mode"]=="weather" for z in topology["zones"] if z["id"] in group)
+            known_source = bool(sources) and all(group <= set(s.get("zone_ids", [])) and
+                s.get("source_type") not in (None,"other","hybrid","unintegrated") for s in sources)
+            source_ok = known_source and (len(topology.get("sources", []))==1 or
+                window_source(topology, series, start, end) in {s["id"] for s in sources})
+            if weather_mode and source_ok:
+                adaptive = adaptive_directions(evidence, diagnostic, local_ids)
+            row["adaptive_review"] = {"status": "eligible" if adaptive else "blocked",
+                "reason": "stable_relative_evidence" if adaptive else
+                    "source_or_mode_unconfirmed" if not (weather_mode and source_ok) else "evidence_not_robust",
+                "max_weather_change_c": 6.0, "max_residual_range_c": .6}
+            if not adaptive:
+                row["status"] = "weather_not_comparable"
+                continue
+            row["advice_basis"] = "adaptive_relative"
         if evidence is None:
             row["status"] = "insufficient_block_data"
-            continue
-        if not comparable_weather(evidence):
-            row["status"] = "weather_not_comparable"
-            row["relative_observations"] = relative_observations(evidence, local_ids)
             continue
         row["block_min_coverage"] = min(b["coverage"] for b in evidence)
         row["common_errors_c"] = [d["common_error_c"] for d in days]
@@ -183,6 +204,8 @@ def recommendations(topology, series, now, journal, since, reviews=()):
                 direction = "hold"
             else:
                 direction = "observe"
+            if weather_changed:
+                direction = adaptive.get(rid, "observe")
             row["rooms"][rid] = {"direction": direction, "mean_error_c": mean(errors),
                                  "relative_error_c": mean(residuals),
                                  "circuits": [dict(id=c["id"], position=c["position"],
@@ -204,8 +227,14 @@ def recommendations(topology, series, now, journal, since, reviews=()):
         if effect["status"] == "observed_effect" and "saved_review" not in effect:
             effect = {**effect, "review_token": effect_token(effect)}
         apply_effect_guard(row, effect)
+        if weather_changed and effect["status"] != "no_adjustment" and not (
+                effect["status"]=="observed_effect" and effect.get("saved_review",{}).get("decision")=="keep"):
+            for room in row["rooms"].values():
+                if room["direction"] in ("increase","decrease"):
+                    room["direction"]="observe"
+                    room["effect_guard"]=True
         for room in row["rooms"].values():
-            if len(room["circuits"]) == 1:
+            if not weather_changed and len(room["circuits"]) == 1:
                 summary = learning_summary(reviews, since, room["circuits"][0]["id"],
                                            room["direction"], row["outdoor_means_c"][-1], relative_only=True)
                 if summary:
