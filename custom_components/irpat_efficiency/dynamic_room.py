@@ -187,10 +187,10 @@ def summarize(reports,now):
         # Fixed declared network, no test-set parameter search. Simulate
         # sequentially with measured inputs, 24h warm-up of latent nodes.
         examples=[]
-        states=None;prev=None;run=0
+        states=None;prev=None;run=0;prior_delta=None
         for t,v in series:
             if v.get("status")!="dynamic_inputs" or prev is None or t-prev[0]!=HOUR or v["network"]!=prev[1].get("network"):
-                states=None;run=0
+                states=None;run=0;prior_delta=None
             if v.get("status")!="dynamic_inputs":
                 prev=None;continue
             if states is None:
@@ -199,10 +199,12 @@ def summarize(reports,now):
             old=prev[1]
             predicted=simulate_hour(old["network"],states,old["inputs"])
             if predicted is None:
-                states=None;prev=None;run=0;continue
+                states=None;prev=None;run=0;prior_delta=None;continue
             run+=1
-            if run>=24:
-                examples.append((t,abs(predicted[0]-v["temperature_c"]),abs(old["temperature_c"]-v["temperature_c"])))
+            delta=v["temperature_c"]-old["temperature_c"]
+            if run>=24 and prior_delta is not None:
+                examples.append((t,abs(predicted[0]-v["temperature_c"]),abs(delta),abs(delta-prior_delta)))
+            prior_delta=delta
             # The next step is initialized from observed air only; latent
             # masses evolve, optional measured mass readings anchor them.
             states=[v["temperature_c"],v.get("slab_temperature",predicted[1]),v.get("wall_temperature",predicted[2])]
@@ -212,8 +214,9 @@ def summarize(reports,now):
             continue
         n=len(examples);test=examples[int(n*.8):]
         if len(test)<24: continue
-        error=mean(e for _,e,_ in test);baseline=mean(b for _,_,b in test)
-        item["test"]={"mae_c":error,"persistence_mae_c":baseline,"count":len(test)}
+        error=mean(e for _,e,_,_ in test);persistence=mean(b for _,_,b,_ in test)
+        trend=mean(b for _,_,_,b in test);baseline=min(persistence,trend)
+        item["test"]={"mae_c":error,"persistence_mae_c":persistence,"trend_mae_c":trend,"count":len(test)}
         if baseline<=.02 or error>.3 or error>.9*baseline:
             item["status"]="not_validated";continue
         item["status"]="holdout_passed"

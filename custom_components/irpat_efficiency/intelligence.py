@@ -110,7 +110,8 @@ def make_report(topology,epoch,start,samples,journal,advice,*,configuration_chan
     forecast=max(forecasts,key=lambda x:x["issued_at"]) if forecasts and not configuration_changed else None
     context=context_hour(samples,start) if not configuration_changed else {}
     physics=hourly_context(topology,observation,hydraulics,start) if not configuration_changed else {}
-    distribution=flow_distribution(topology,journal,observation,start,epoch) if not configuration_changed else {}
+    distribution_review={}
+    distribution=flow_distribution(topology,journal,observation,start,epoch,review=distribution_review) if not configuration_changed else {}
     return {"start":start,"end":end,"epoch":epoch,"sample_count":len(rows),"expected":12,
             "thermal_observation":observation,
             "adaptive_reports":hourly_reports(samples,start) if not configuration_changed else {},
@@ -118,6 +119,7 @@ def make_report(topology,epoch,start,samples,journal,advice,*,configuration_chan
             "source_optimization":hourly_review(topology,observation,physics,diagnostics,context,start) if not configuration_changed else {},
             "weather_forecast":forecast,
             "adaptive_distribution":distribution,
+            "adaptive_distribution_review":distribution_review,
             "dynamic_rooms":dynamic_hour(topology,observation,physics,context,distribution) if not configuration_changed else {},
             "room_physics":physics,
             "configuration_changed":configuration_changed,"rooms":rooms,
