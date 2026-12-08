@@ -46,6 +46,7 @@ def configure_equipment(topology,source_id,profile,settings=None):
     if profile is None:
         source.pop("equipment_profile",None)
         source.pop("controller_reference",None)
+        source.pop("capacity_reference",None)
         return data
     if profile not in CATALOG or not isinstance(settings,dict) or not set(settings)<=set(FIELDS):
         raise ValueError("invalid_equipment_profile")
@@ -71,6 +72,11 @@ def reference(source):
     data["ahs_thresholds_differ"]=finite(a) and finite(b) and abs(a-b)>1e-9
     data["curve_table_source"]="https://www.sibotherm.com/curbe-adaptare-meteo-incalzire-pompa-de-caldura-hyundai-r32/"
     data["curve_table_range_c"]=[-20,20]
+    table=source.get("capacity_reference")
+    if table:
+        data["capacity_reference_info"]={"model":table["model"],"source":table["source"],
+            "outdoor_c":table["outdoor_c"],"supply_c":table["supply_c"],
+            "points":sum(v is not None for grid in table["modes"].values() for row in grid for v in row)}
     return data
 
 def heating_flow_review(source,flows):

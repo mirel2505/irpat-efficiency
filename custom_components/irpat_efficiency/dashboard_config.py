@@ -16,6 +16,7 @@ from .telemetry import ROLE_GROUPS, BINARY, UNITS, TEMPERATURES, set_binding
 from .telemetry_reader import read_telemetry
 from .source_settings import set_source_settings
 from .equipment_reference import configure_equipment
+from .capacity_reference import configure_capacity
 from .operation_mode import configure_mode, MODES
 from .accounting_meter import configure_raw_meter, meter_unit
 from .building_details import configure_building
@@ -295,6 +296,11 @@ def apply_action(hass, topology, action, p):
         try:
             return configure_raw_meter(data, p["id"], p.get("kind"), eid, unit)
         except ValueError as exc:
+            raise TopologyError(str(exc)) from exc
+    if action == "capacity_reference":
+        try:
+            return configure_capacity(data,p["id"],p.get("content"))
+        except (ValueError,TypeError) as exc:
             raise TopologyError(str(exc)) from exc
     if action == "equipment_reference":
         try:

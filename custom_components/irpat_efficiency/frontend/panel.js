@@ -1438,6 +1438,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     d.append(this.node("p",this.t("Interval de debit publicat: ","Published flow range: ")+v.published_flow_range_m3h.join("–")+" m³/h · Hmax "+v.pump_max_head_m+" m"));
     d.append(this.node("small",this.t("Puncte nominale, nu limite simultane și nu ținte de funcționare. COP real depinde de condiții, putere și agent termic.","Rated points, not simultaneous limits or operating targets. Actual COP depends on conditions, load and fluid."),"muted"));
     const curveLink=this.node("a",this.t("Tabele curbe meteo 1–8","Weather curve tables 1–8"));curveLink.href=v.curve_table_source;curveLink.target="_blank";curveLink.rel="noopener noreferrer";d.append(curveLink);
+    if(v.capacity_reference_info){const q=v.capacity_reference_info;d.append(this.node("p",q.model+" · "+q.points+this.t(" puncte de capacitate importate"," imported capacity points")+" · "+q.source));}
     const values=Object.entries(v.controller_reference||{});
     if(values.length)d.append(this.node("p",this.t("Setări declarate manual (nu citire din echipament): ","Manually declared settings (not device readback): ")+values.map(([k,n])=>k+"="+n).join(" · ")));
     if(v.ahs_thresholds_differ)d.append(this.node("p",this.t("T4HMIN și T4_AHS_ON diferă. Verifică dacă acesta este regimul hibrid intenționat; pragurile nu dovedesc pornirea centralei.","T4HMIN and T4_AHS_ON differ. Review intended hybrid strategy; thresholds do not prove boiler activation."),"muted"));
@@ -1453,6 +1454,13 @@ class IrpatEfficiencyPanel extends HTMLElement {
     const modes={heating:this.t("Încălzire","Heating"),heating_defrost_unverified:this.t("Încălzire, degivrare neconfirmată","Heating, defrost unverified"),off:this.t("Oprit","Off"),defrost:this.t("Degivrare","Defrost"),cooling:this.t("Răcire","Cooling"),dhw:this.t("Apă caldă","DHW"),standby:this.t("Așteptare","Standby"),unknown:this.t("Necunoscut","Unknown")};
     for(const s of data.sources||[]){
       parent.append(this.node("p",s.name+" · "+Object.entries(s.regimes||{}).map(([m,n])=>(modes[m]||m)+": "+n).join(" · ")+" · "+this.t("eșantioane hidraulice sincronizate ","aligned hydraulic samples ")+s.matched_heating_slots));
+      const capacity=s.latest_capacity_context;
+      if(capacity){
+        parent.append(this.node("p",capacity.model+" · A"+fmt(capacity.outdoor_c)+"/W"+fmt(capacity.supply_c)+" · "+(capacity.basis==="table_point"?this.t("Punct documentat","Documented point"):this.t("Interpolare orientativă","Illustrative interpolation"))+" · "+new Date(s.latest_capacity_at*1000).toLocaleString()));
+        const modes={minimum:this.t("Minim","Minimum"),normal:this.t("Normal","Normal"),maximum:this.t("Maxim","Maximum")};
+        for(const [k,v] of Object.entries(capacity.modes||{}))parent.append(this.node("small",modes[k]+" · "+fmt(v.thermal_kw)+" kW "+this.t("termic","thermal")+" / "+fmt(v.electric_kw)+" kW "+this.t("electric","electric")+" · COP "+fmt(v.cop),"muted"));
+        parent.append(this.node("small",this.t("Referințe de laborator, nu puteri reale măsurate sau limite ale compresorului.","Laboratory references, not measured output or compressor limits."),"muted"));
+      }
       const ctx=s.latest_controller_context;
       if(ctx){
         if(Number.isFinite(ctx.illustrative_curve_c))parent.append(this.node("small",this.t("Curba declarată ","Declared curve ")+ctx.declared_curve+" · "+fmt(ctx.illustrative_curve_c)+" °C · "+this.t("referință ilustrativă, nu țintă citită","illustrative reference, not target readback"),"muted"));
@@ -2042,6 +2050,15 @@ class IrpatEfficiencyPanel extends HTMLElement {
             fields[k]=this.setupField(form.form,k+" · "+this.t(ro,en),"select",String(source.controller_reference?.[k]??""),[["",this.t("Necunoscut","Unknown")],...opts]);
           }
           form.finish();row.append(ref);
+          if(source.equipment_profile==="hyundai_r32_mono_6_be30"){
+            const cap=this.node("details",undefined,"remove-confirm");cap.append(this.node("summary",this.t("Import tabel capacitate documentat","Import documented capacity grid")));
+            const grid=source.capacity_reference;
+            if(grid)cap.append(this.node("p",grid.model+" · "+grid.source));
+            const imp=this.setupForm(cap,this.t("Importă referința JSON","Import JSON reference"),()=>this.setupAction("capacity_reference",{id:source.id,content:area.value}));
+            const area=this.node("textarea");area.rows=5;area.required=true;area.setAttribute("aria-label",this.t("Tabel capacitate JSON","JSON capacity table"));imp.form.append(area,this.node("small",this.t("Import local din documentația proprie, nu descărcare automată. Tabelul nu comandă echipamentul și nu stabilește limite de siguranță.","Local import from your own documentation, not an automatic download. The grid does not control equipment or define safety limits."),"muted"));imp.finish();
+            if(grid){const remove=this.setupForm(cap,this.t("Elimină referința","Remove reference"),()=>this.setupAction("capacity_reference",{id:source.id,content:null}));remove.finish();}
+            row.append(cap);
+          }
         }
         const roles=[
           ["supply_temperature","Temperatură tur","Supply temperature"],["return_temperature","Temperatură retur","Return temperature"],

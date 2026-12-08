@@ -6,6 +6,7 @@ from collections import Counter
 from math import isfinite
 from statistics import median, mean
 from .equipment_reference import heating_flow_review, controller_context
+from .capacity_reference import capacity_at
 
 HOUR=3600
 SLOT=300
@@ -108,6 +109,12 @@ def observed_hour(topology,rows,start,*,changed=False):
         context=controller_context(source,mean(outdoor) if len(outdoor)>=11 else None)
         if context is not None:
             result["sources"][sid]["controller_context"]=context
+        # Compare reference grid at the observed mean supply and outdoor only
+        # for a complete aligned heating hour. Never infer actual thermal power.
+        if len(outdoor)>=11 and len(matched[sid])==EXPECTED:
+            cap=capacity_at(source,mean(outdoor),mean(v["supply_c"] for v in matched[sid]))
+            if cap is not None:
+                result["sources"][sid]["capacity_context"]=cap
         result["sources"][sid]["controller_observations"]={
             "heating":{k:{"count":len(v),"mean":mean(v),"min":min(v),"max":max(v)} for k,v in comparisons.items() if v},
             "auxiliary_request_samples":dict(aux),
@@ -177,6 +184,9 @@ def response_summary(reports):
             entry["matched_heating_slots"]+=v["matched_heating_slots"]
             if v.get("controller_context") is not None:
                 entry["latest_controller_context"]=v["controller_context"]
+            if v.get("capacity_context") is not None:
+                entry["latest_capacity_context"]=v["capacity_context"]
+                entry["latest_capacity_at"]=report["start"]
             control=v.get("controller_observations",{})
             observed=entry.setdefault("controller_observations",{"heating":{},"auxiliary_request_samples":Counter()})
             observed["auxiliary_request_samples"].update(control.get("auxiliary_request_samples",{}))
