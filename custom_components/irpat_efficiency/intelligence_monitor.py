@@ -1,5 +1,6 @@
 """Local hourly journal, collected without opening the panel."""
 from copy import deepcopy
+import asyncio
 from homeassistant.util import dt as dt_util
 from datetime import datetime
 from homeassistant.helpers.storage import Store
@@ -10,6 +11,7 @@ from .hybrid_evidence import read_modes
 from .telemetry_reader import read_telemetry
 from .live_diagnostics import live_diagnostics
 from .adaptive_evidence import NUMERIC_ROLES
+from .advanced_context import read_context, forecast_points
 
 class IntelligenceMonitor:
     def __init__(self,hass,entry):
@@ -25,6 +27,8 @@ class IntelligenceMonitor:
         self.changed=False
         self.save_failed=False
         self.closed=False
+        self.forecast_hour=None
+        self.forecast_cache=None
 
     async def async_load(self):
         stored=await self.store.async_load()
@@ -105,6 +109,7 @@ class IntelligenceMonitor:
             "rooms":dict(values),
             "captured_at":captured_at,
             "daylight":daylight,
+            "advanced_context":read_context(self.hass,topology,captured_at),
             "room_report_times":report_times,
             "telemetry":{":".join(s[k] for k in ("group","owner_id","role")):
                 {k:s.get(k) for k in ("value","unit","status","timestamp")} for s in telemetry},
@@ -112,6 +117,26 @@ class IntelligenceMonitor:
                 {k:s.get(k) for k in ("entity_id","value","unit","status","timestamp")} for s in slow_telemetry if s["role"] in NUMERIC_ROLES},
             "modes":modes,
             "metrics":live_diagnostics(topology,telemetry,rooms,stamp)["sources"]}
+        # Explicitly selected weather entity only. Read-only forecast action, once/hour.
+        eid=topology.get("advanced_context",{}).get("forecast_entity")
+        if self.forecast_hour!=(hour,epoch):
+            self.forecast_hour=(hour,epoch)
+            self.forecast_cache=None
+            if eid and self.hass.services.has_service("weather","get_forecasts"):
+                state=self.hass.states.get(eid)
+                if state is not None:
+                    try:
+                        async with asyncio.timeout(8):
+                            payload=await self.hass.services.async_call("weather","get_forecasts",{"entity_id":eid,"type":"hourly"},blocking=True,return_response=True)
+                        issued=dt_util.utcnow().timestamp()
+                        pts=forecast_points((payload or {}).get(eid,{}).get("forecast"),state.attributes.get("temperature_unit") or self.hass.config.units.temperature_unit,issued)
+                        if issued<hour+HOUR and pts:
+                            self.forecast_cache={"entity_id":eid,"issued_at":issued,"points":pts}
+                    except Exception:
+                        # Unsupported or unavailable forecast must not stop monitoring.
+                        self.forecast_cache=None
+        if self.forecast_cache is not None:
+            self.pending[str(int(stamp)//SLOT*SLOT)]["weather_forecast"]=self.forecast_cache
         try:
             await self.pending_store.async_save({"start":self.start,"samples":self.pending,
                 "topology":self.topology,"epoch":self.epoch,"changed":self.changed})

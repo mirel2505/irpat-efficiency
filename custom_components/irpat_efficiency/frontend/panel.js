@@ -1405,6 +1405,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       this.roomModelDetails(body,s.room_model);
       this.roomPhysicsDetails(body,s.room_physics);
       this.adaptiveEvidenceDetails(body,s.adaptive_evidence);
+      this.contextEvidenceDetails(body,s.advanced_context);
       body.append(this.node("h3",this.t("Evaluarea și învățarea reglajelor","Adjustment evaluation and learning")));
       for(const e of s.adjustment_effects||[])body.append(this.node("p",(e.room||e.zone)+" · "+({improved:this.t("Echilibru îmbunătățit","Improved balance"),worsened:this.t("Echilibru agravat","Worsened balance"),overshot:this.t("Reglaj excesiv","Overshot"),inconclusive:this.t("Neconcludent","Inconclusive")}[e.outcome]||this.t("Necunoscut","Unknown"))+" · "+(e.saved_review?this.t("Evaluare salvată","Saved review"):this.t("Necesită confirmare","Needs confirmation"))));
       body.append(this.node("h3",this.t("Recomandări distincte","Distinct recommendations")));
@@ -1458,6 +1459,16 @@ class IrpatEfficiencyPanel extends HTMLElement {
     parent.append(d);
   }
 
+  contextEvidenceDetails(parent,data) {
+    if(!data?.length)return;
+    const box=this.node("details",undefined,"journal-record");
+    box.append(this.node("summary",this.t("Aporturi și context de mediu","Gains and environmental context")));
+    const labels={window_open:this.t("Aerisire observată","Window open observed"),slab_temperature:this.t("Șapă","Slab"),wall_temperature:this.t("Perete","Wall"),internal_gain:this.t("Aport intern","Internal gain"),solar_gain:this.t("Aport solar","Solar gain"),solar_irradiance:this.t("Iradiere","Irradiance"),humidity:this.t("Umiditate interioară","Indoor humidity"),outdoor_humidity:this.t("Umiditate exterioară","Outdoor humidity"),ground_temperature:this.t("Sol","Ground"),wind_speed:this.t("Vânt","Wind")};
+    for(const v of data)box.append(this.node("p",v.owner+" · "+(labels[v.role]||v.role)+" · "+(v.role==="window_open"?v.open_observed_hours+this.t(" ore cu cel puțin o citire deschis"," hours with at least one open reading"):Number.isFinite(v.last?.mean)?v.last.mean.toFixed(2):"—")+" · "+v.hours+this.t(" ore observate"," observed hours")));
+    box.append(this.node("small",this.t("O fereastră observată deschisă nu stabilește durata aerisirii. Aporturile necesită senzori expliciți, fără deducere din fotovoltaice.","An observed open window does not establish ventilation duration. Gains require explicit sensors, not inferred from PV."),"muted"));
+    parent.append(box);
+  }
+
   adaptiveEvidenceDetails(parent,data) {
     if(!data)return;
     const fmt=v=>Number.isFinite(v)?v.toFixed(2):"—";
@@ -1467,7 +1478,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     for(const v of data.cadence||[])box.append(this.node("p",v.entity_id+" · "+v.distinct_reports+this.t(" raportări · mediană "," reports · median ")+fmt(v.median_gap_s==null?null:v.median_gap_s/60)+" min · "+this.t("prag orientativ ","review age ")+fmt(v.review_age_s/60)+" min · "+(v.within_review_age?this.t("în interval","within age"):this.t("vechi","aged"))));
     for(const v of data.distribution||[]){
       box.append(this.node("p",v.profiles+this.t(" profile manuale comparabile · vechime "," comparable manual profiles · age ")+fmt(v.age_h)+" h"));
-      for(const [id,q] of Object.entries(v.rooms||{}))box.append(this.node("small",(data.room_names?.[id]||id)+" · "+fmt(q.estimated_lmin)+" L/min · "+this.t("amplitudine istorică ","historical spread ")+fmt(q.share_spread_lmin)+" L/min","muted"));
+      for(const [id,q] of Object.entries(v.rooms||{}))box.append(this.node("small",(v.room_names?.[id]||id)+" · "+fmt(q.estimated_lmin)+" L/min · "+this.t("amplitudine istorică ","historical spread ")+fmt(q.share_spread_lmin)+" L/min","muted"));
     }
     box.append(this.node("small",this.t("Distribuție condiționată de reglaje neschimbate; amplitudinea istorică nu este interval de încredere. Fără comenzi.","Distribution conditional on unchanged settings; historical spread is not a confidence interval. No commands."),"muted"));
     parent.append(box);
@@ -1802,6 +1813,20 @@ class IrpatEfficiencyPanel extends HTMLElement {
     this.setupBusy=false; this.render();
   }
 
+  advancedContextForm(topology,room=null) {
+    const box=this.node("details",undefined,"setup-item");box.append(this.node("summary",room?this.t("Senzori termici suplimentari și legături între camere","Additional thermal sensors and room links"):this.t("Prognoză și context exterior","Forecast and outdoor context")));
+    const p=(room||topology).advanced_context||{}, fields={}, neighbors={};
+    const form=this.setupForm(box,this.t("Salvează contextul","Save context"),()=>this.setupAction("advanced_context",{scope:room?"room":"site",id:room?.id,fields:{...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()===""?null:v.type==="number"?Number(v.value):v.value.trim()])),...(room?{neighbors:Object.fromEntries(Object.entries(neighbors).filter(([,v])=>v.value!=="").map(([k,v])=>[k,Number(v.value)]))}:{})}}));
+    const roles=room?[["slab_temperature","Temperatura șapei","Slab temperature"],["wall_temperature","Temperatura masei peretelui","Wall mass temperature"],["window_open","Contact fereastră (binary_sensor)","Window contact (binary_sensor)"],["internal_gain","Aport intern termic (W)","Internal heat gain (W)"],["solar_gain","Aport solar termic (W)","Solar heat gain (W)"],["humidity","Umiditate (%)","Humidity (%)"]]:[["forecast_entity","Prognoză orară (weather.*)","Hourly forecast (weather.*)"],["wind_speed","Vânt","Wind speed"],["outdoor_humidity","Umiditate exterioară","Outdoor humidity"],["ground_temperature","Temperatura solului","Ground temperature"],["solar_irradiance","Iradiere solară W/m² (opțional)","Solar irradiance W/m² (optional)"]];
+    for(const [k,ro,en] of roles)fields[k]=this.setupField(form.form,this.t(ro,en),"text",p[k]||"");
+    if(room){
+      for(const [k,ro,en] of [["slab_air_h_w_k","Conductanță șapă–aer (W/K)","Slab–air conductance (W/K)"],["wall_air_h_w_k","Conductanță perete–aer (W/K)","Wall–air conductance (W/K)"],["slab_capacity_fraction","Fracție activă șapă (0–1)","Active slab fraction (0–1)"],["wall_capacity_fraction","Fracție activă pereți (0–1)","Active wall fraction (0–1)"],["solar_to_slab_fraction","Fracție aport solar spre șapă (0–1)","Solar gain fraction to slab (0–1)"]]){fields[k]=this.setupField(form.form,this.t(ro,en),"number",p[k]??"");fields[k].step="any";}
+      for(const other of topology.rooms.filter(r=>r.id!==room.id)){neighbors[other.id]=this.setupField(form.form,this.t("Conductanță către ","Conductance to ")+other.name+" (W/K)","number",p.neighbors?.[other.id]??"");neighbors[other.id].step="any";}
+    }
+    form.form.append(this.node("small",this.t("Introdu ID-uri HA reale și parametri cunoscuți; gol = necunoscut. Nu se inventează valori și nu se comandă echipamente.","Enter real HA entity IDs and known parameters; blank = unknown. No invented values or equipment commands."),"muted"));
+    form.finish();return box;
+  }
+
   roomPhysicsForm(room,preview) {
     const box=this.node("details",undefined,"setup-item");box.append(this.node("summary",this.t("Construcție, inerție și pierderi (opțional)","Construction, thermal mass and losses (optional)")));
     const p=room.room_physics||{}, fields={};
@@ -1988,7 +2013,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     };
     const stepHeading=this.node("div",undefined,"hero-heading");stepHeading.append(this.icon(["home","rooms","sensor","loops","heat","check"][this.setupStep]),this.node("h2",steps[this.setupStep][1]));section.append(stepHeading);
     if(this.setupStep===0) {
-      section.append(this.buildingDetailsForm(t));
+      section.append(this.buildingDetailsForm(t),this.advancedContextForm(t));
       section.append(this.node("p",this.t("Importă etajele și camerele existente sau adaugă etaje manual. Senzorii unici sau desemnați în Home Assistant sunt asociați automat.","Import existing floors and rooms or add floors manually. Unique or designated Home Assistant sensors are linked automatically.")));
       const areas=Object.entries(d.native_areas),nativeFloors=Object.entries(d.native_floors);
       if(areas.length){
@@ -2046,7 +2071,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         const heat=this.setupField(f.form,this.t("Temperatură dorită iarna (°C)","Desired winter temperature (°C)"),"number",room.heating_target_c);
         const cool=this.setupField(f.form,this.t("Temperatură dorită vara (°C)","Desired summer temperature (°C)"),"number",room.cooling_target_c);
         f.finish();
-        row.append(this.roomPhysicsForm(room,d.room_physics_preview?.[room.id]));
+        row.append(this.roomPhysicsForm(room,d.room_physics_preview?.[room.id]),this.advancedContextForm(t,room));
         const cf=this.setupForm(row,this.t("Salvează toleranța","Save tolerance"),()=>this.setupAction("comfort_tolerance",{id:room.id,value:Number(tol.value)}));
         const tol=this.setupField(cf.form,this.t("Toleranță confort ± °C","Comfort tolerance ± °C"),"number",room.comfort_tolerance_c??.3);tol.min=.1;tol.max=2;tol.step=.1;tol.required=true;cf.form.append(this.node("small",this.t("Pentru afișarea confortului; pragurile algoritmului hidraulic rămân neschimbate.","For comfort display; hydraulic algorithm thresholds remain unchanged."),"muted"));cf.finish();
         const mfCond=this.setupForm(row,this.t("Salvează marja anti-condens","Save condensation margin"),()=>this.setupAction("condensation_margin",{id:room.id,value:Number(cm.value)}));

@@ -124,6 +124,7 @@ def flow_distribution(topology,journal,observation,start):
             dist[room]={"estimated_lmin":current/.06*mean(xs),"observed_share_min":min(xs),"observed_share_max":max(xs),
                         "share_spread_lmin":current/.06*(max(xs)-min(xs))}
         result[sid]={"status":"conditional_distribution","profiles":len(recent),"last_snapshot":recent[-1][0],
+                     "room_names":{r["id"]:r["name"] for r in topology.get("rooms",[]) if r["id"] in rooms},
                      "age_h":(start-recent[-1][0])/HOUR,"source_flow_m3h":current,"rooms":dist,
                      "basis":"manual_share_stability_not_live_measurement","advisory_only":True}
     return result

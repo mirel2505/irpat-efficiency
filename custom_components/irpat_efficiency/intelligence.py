@@ -9,6 +9,7 @@ from .thermal_response import observed_hour, response_summary
 from .room_model import analyze as analyze_room_model
 from .room_physics import hourly_context, summarize as summarize_physics
 from .adaptive_evidence import hourly_reports, flow_distribution, summarize as summarize_adaptive
+from .advanced_context import hourly_context as context_hour, summarize as summarize_context
 
 HOUR=3600
 SLOT=300
@@ -102,9 +103,13 @@ def make_report(topology,epoch,start,samples,journal,advice,*,configuration_chan
                   if k in ("status","snapshot_id","outcome","room_id","circuit_id","before_error_c","after_error_c","before_relative_error_c","after_relative_error_c","saved_review")}}
     observation=observed_hour(topology,samples,start,changed=configuration_changed)
     hydraulics=hydraulic_snapshot(topology,journal,start,end)
+    forecasts=[x["weather_forecast"] for x in rows if isinstance(x.get("weather_forecast"),dict) and finite(x["weather_forecast"].get("issued_at")) and start<=x["weather_forecast"]["issued_at"]<end]
+    forecast=max(forecasts,key=lambda x:x["issued_at"]) if forecasts and not configuration_changed else None
     return {"start":start,"end":end,"epoch":epoch,"sample_count":len(rows),"expected":12,
             "thermal_observation":observation,
             "adaptive_reports":hourly_reports(samples,start) if not configuration_changed else {},
+            "advanced_context":context_hour(samples,start) if not configuration_changed else {},
+            "weather_forecast":forecast,
             "adaptive_distribution":flow_distribution(topology,journal,observation,start) if not configuration_changed else {},
             "room_physics":hourly_context(topology,observation,hydraulics,start) if not configuration_changed else {},
             "configuration_changed":configuration_changed,"rooms":rooms,
@@ -193,7 +198,8 @@ def summary(reports,now):
                      "thermal_response":response_summary(rows),
                      "room_model":analyze_room_model(rows,now),
                      "room_physics":summarize_physics(rows,now),
-                     "adaptive_evidence":summarize_adaptive(rows)}
+                     "adaptive_evidence":summarize_adaptive(rows),
+                     "advanced_context":summarize_context(rows)}
     return result
 
 
