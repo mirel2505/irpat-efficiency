@@ -64,9 +64,12 @@ class MonitorAdapterTests(unittest.IsolatedAsyncioTestCase):
 
     def state(self, entity, value, unit=None, age=0, changed=None):
         timestamp = datetime.fromtimestamp(self.stamp-age, timezone.utc)
+        old=self.hass.states.get(entity)
+        # HA last_changed is stable when only the report time changes.
+        change_time=datetime.fromtimestamp(changed,timezone.utc) if changed is not None else (
+            old.last_changed if old is not None and old.state==str(value) else timestamp)
         self.hass.states[entity] = SimpleNamespace(state=str(value), attributes={'unit_of_measurement':unit},
-            last_reported=timestamp,last_updated=timestamp,
-            last_changed=datetime.fromtimestamp(changed if changed is not None else self.stamp-age,timezone.utc))
+            last_reported=timestamp,last_updated=timestamp,last_changed=change_time)
 
     async def sample_defrost(self, monitor, active, energy, age=0):
         self.state('binary_sensor.defrost', 'on' if active else 'off')

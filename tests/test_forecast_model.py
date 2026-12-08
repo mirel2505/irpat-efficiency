@@ -32,3 +32,14 @@ class ForecastTests(unittest.TestCase):
     def test_constant_room_never_claims_skill(self):
         r=analyze([row(i,22) for i in range(400)],400*3600)
         self.assertTrue(all("conditional_temperature_c" not in v for v in r))
+
+    def test_learned_forecast_beats_baselines_on_synthetic_period(self):
+        temps=[22.]
+        for i in range(599):
+            outside=float(((i+1)*7)%11-5)
+            temps.append(temps[-1]+.12*(22+outside-temps[-1]))
+        r=analyze([row(i,t) for i,t in enumerate(temps)],600*3600)
+        m=next(v for v in r if v["horizon_h"]==1)
+        self.assertEqual(m["status"],"holdout_passed")
+        self.assertLess(m["test"]["mae_c"],m["test"]["persistence_mae_c"])
+        self.assertLess(m["test"]["mae_c"],m["test"]["trend_mae_c"])

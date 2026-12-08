@@ -32,3 +32,18 @@ class DynamicTests(unittest.TestCase):
         q=summarize(rows,3600)[0]
         self.assertEqual(q["status"],"collecting")
         self.assertNotIn("next_hour",q)
+
+    def test_declared_network_validated_on_synthetic_holdout(self):
+        states=[22,22,22];rows=[]
+        for i in range(300):
+            inp={**self.inputs,"outdoor_c":float((i*7)%11),"ground_c":10,"heat_w":600+((i*3)%7)*150}
+            v={"name":"Room","status":"dynamic_inputs","network":self.net,"inputs":inp,
+               "temperature_c":states[0],"slab_temperature":states[1],"wall_temperature":states[2],
+               "target_c":22,"outdoor_c":inp["outdoor_c"],"heat_w":inp["heat_w"],"heat_basis":"recent_manual_allocation","source_id":"s"}
+            rows.append({"start":i*3600,"epoch":"e","dynamic_rooms":{"r":v}})
+            states=simulate_hour(self.net,states,inp)
+        q=summarize(rows,300*3600)[0]
+        self.assertEqual(q["status"],"holdout_passed")
+        self.assertAlmostEqual(q["test"]["mae_c"],0)
+        self.assertLess(q["test"]["mae_c"],q["test"]["persistence_mae_c"])
+        self.assertIn("next_hour",q)

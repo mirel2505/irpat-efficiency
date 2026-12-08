@@ -77,7 +77,6 @@ def neighbors(topology,rid):
 
 def hourly(topology,observation,physics,context,distribution):
     out={}
-    flagged=set()
     for room in topology.get("rooms",[]):
         rid=room["id"]; v=physics.get(rid); p=room.get("advanced_context",{})
         if not v: continue
@@ -120,7 +119,9 @@ def hourly(topology,observation,physics,context,distribution):
             x=measured(own,role)
             if x is None and not p.get(role) and p.get("zero_gain_scenario") is True: x=0.
             if x is not None: gains[role]=x
-        for role,x in gains.items(): row[role+"_w"]=x
+        # Do not train associations using a declared zero for an unmeasured gain.
+        for role,x in gains.items():
+            if p.get(role): row[role+"_w"]=x
         if len(gains)==2:
             row["gain_basis"]="declared_zero_where_unmeasured" if not p.get("internal_gain") or not p.get("solar_gain") else "reported_gains"
         for k in ("wind_speed","outdoor_humidity","solar_irradiance","ground_temperature"):

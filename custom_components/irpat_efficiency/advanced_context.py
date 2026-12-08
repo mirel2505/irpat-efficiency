@@ -83,7 +83,8 @@ def convert(role,raw,unit):
     if role in ("humidity","outdoor_humidity"):
         return v if unit=="%" and v<=100 else None
     if role in ("solar_gain","internal_gain"):
-        return v*(1000 if unit=="kW" else 1) if unit in ("W","kW") and v<=100000 else None
+        w=v*(1000 if unit=="kW" else 1)
+        return w if unit in ("W","kW") and w<=100000 else None
     if role=="solar_irradiance":
         return v if unit in ("W/m²","W/m2") and v<=2500 else None
     if role=="wind_speed":
