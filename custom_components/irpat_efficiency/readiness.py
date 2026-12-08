@@ -3,9 +3,9 @@ from .room_physics import inventory
 from .topology import temperature_conflicts
 
 def supports_hourly(features):
-    return type(features) is int and bool(features & 2)
+    return isinstance(features,int) and not isinstance(features,bool) and bool(features & 2)
 
-def audit(topology,room_readings,telemetry,weather_entities):
+def audit(topology,room_readings,telemetry,weather_entities,*,outdoor_reading=None):
     checks=[]
     def add(code,owner,status,**details):
         checks.append({"code":code,"owner":owner,"status":status,**details})
@@ -21,7 +21,7 @@ def audit(topology,room_readings,telemetry,weather_entities):
         p=r.get("advanced_context",{})
         required=("slab_air_h_w_k","wall_air_h_w_k","slab_capacity_fraction","wall_capacity_fraction","solar_to_slab_fraction")
         add("dynamic_parameters",r["name"],"ready" if all(k in p for k in required) else "optional_missing",missing=[k for k in required if k not in p])
-    add("outdoor","", "ready" if topology.get("outdoor_entity_id") else "review",entity_id=topology.get("outdoor_entity_id"))
+    add("outdoor","","ready" if outdoor_reading and outdoor_reading.get("status")=="reported" else "review",entity_id=topology.get("outdoor_entity_id"),readings=[{"entity_id":outdoor_reading.get("entity_id"),"status":outdoor_reading.get("status"),"age_seconds":outdoor_reading.get("age_seconds")}] if outdoor_reading else [])
     for s in topology.get("sources",[]):
         sid=s["id"];name=s["name"]
         rows={v["role"]:v for v in telemetry if v.get("group")=="sources" and v.get("owner_id")==sid}

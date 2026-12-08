@@ -6,6 +6,11 @@ class ReadinessTests(unittest.TestCase):
         self.assertFalse(supports_hourly(1))
         self.assertTrue(supports_hourly(3))
         self.assertFalse(supports_hourly(True))
+        from enum import IntFlag
+        class Feature(IntFlag):
+            DAILY=1
+            HOURLY=2
+        self.assertTrue(supports_hourly(Feature.HOURLY | Feature.DAILY))
     def test_missing_hybrid_and_weather(self):
         t={"rooms":[],"bindings":[],"sources":[{"id":"a","name":"HP","source_type":"heat_pump"},{"id":"b","name":"Boiler","source_type":"gas"}],"advanced_context":{"forecast_entity":"weather.daily"}}
         q=audit(t,{},[],[{"entity_id":"weather.daily","supported_features":1,"available":True}])

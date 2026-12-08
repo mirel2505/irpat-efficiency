@@ -88,8 +88,9 @@ def snapshot(hass, entry):
     rooms=read_rooms(hass, topology)
     telemetry=read_telemetry(hass, topology)
     weather=[{"entity_id":s.entity_id,"supported_features":s.attributes.get("supported_features",0),"available":s.state not in ("unknown","unavailable")} for s in hass.states.async_all() if s.entity_id.startswith("weather.")]
+    outdoor=read_binding(hass,{"entity_id":topology["outdoor_entity_id"],"name":"Outdoor"}) if topology.get("outdoor_entity_id") else None
     return {"revision": revision(entry),
-            "readiness":audit(topology,rooms,telemetry,weather), "topology": topology,
+            "readiness":audit(topology,rooms,telemetry,weather,outdoor_reading=outdoor), "topology": topology,
             "native_floors": floors, "native_areas": areas,
             "entities": list(temperature_entities(hass).values()),
             "room_temperatures": rooms,
