@@ -1408,6 +1408,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       this.contextEvidenceDetails(body,s.advanced_context);
       this.weatherPredictionDetails(body,s.weather_predictions);
       this.sourceOptimizationDetails(body,s.source_optimization);
+      this.dynamicRoomDetails(body,s.dynamic_rooms);
       body.append(this.node("h3",this.t("Evaluarea și învățarea reglajelor","Adjustment evaluation and learning")));
       for(const e of s.adjustment_effects||[])body.append(this.node("p",(e.room||e.zone)+" · "+({improved:this.t("Echilibru îmbunătățit","Improved balance"),worsened:this.t("Echilibru agravat","Worsened balance"),overshot:this.t("Reglaj excesiv","Overshot"),inconclusive:this.t("Neconcludent","Inconclusive")}[e.outcome]||this.t("Necunoscut","Unknown"))+" · "+(e.saved_review?this.t("Evaluare salvată","Saved review"):this.t("Necesită confirmare","Needs confirmation"))));
       body.append(this.node("h3",this.t("Recomandări distincte","Distinct recommendations")));
@@ -1459,6 +1460,23 @@ class IrpatEfficiencyPanel extends HTMLElement {
     if(v.ahs_thresholds_differ)d.append(this.node("p",this.t("T4HMIN și T4_AHS_ON diferă. Verifică dacă acesta este regimul hibrid intenționat; pragurile nu dovedesc pornirea centralei.","T4HMIN and T4_AHS_ON differ. Review intended hybrid strategy; thresholds do not prove boiler activation."),"muted"));
     for(const s of v.sources||[]){const link=this.node("a",s.title);link.href=s.url;link.target="_blank";link.rel="noopener noreferrer";d.append(link);}
     parent.append(d);
+  }
+
+  dynamicRoomDetails(parent,data) {
+    if(!data?.length)return;
+    const fmt=v=>Number.isFinite(v)?v.toFixed(2):"—";
+    const box=this.node("details",undefined,"journal-record");
+    box.append(this.node("summary",this.t("Model dinamic șapă–pereți–aer și necesar observat","Dynamic slab–wall–air model and observed load")));
+    for(const v of data){
+      const o=v.last_observation||{};
+      box.append(this.node("h4",v.room));
+      box.append(this.node("p",this.t("Aport estimat / necesar la țintă: ","Estimated input / target load: ")+fmt(o.heat_w)+" / "+fmt(o.target_loss_w)+" W · "+this.t("schimb cu vecinii ","neighbor exchange ")+fmt(o.neighbor_exchange_w)+" W"));
+      for(const q of v.load_observations||[])box.append(this.node("small",this.t("Exterior ","Outdoor ")+q.outdoor_band_start_c+"…"+(q.outdoor_band_start_c+5)+"°C · "+fmt(q.median_heat_w)+" W · "+q.windows+this.t(" ferestre aproape staționare"," near-steady windows"),"muted"));
+      box.append(this.node("small",(v.status==="holdout_passed"?this.t("Model validat temporal (condițional)","Temporally validated model (conditional)"):v.status==="not_validated"?this.t("Model nevalidat","Model not validated"):this.t("Date în colectare","Collecting evidence"))+" · n="+(v.eligible_examples||0),"muted"));
+      if(v.test)box.append(this.node("small","MAE "+fmt(v.test.mae_c)+" °C · "+this.t("persistență ","persistence ")+fmt(v.test.persistence_mae_c)+" °C","muted"));
+      if(v.next_hour)box.append(this.node("p",this.t("Scenariu oră următoare, aer / șapă / pereți: ","Next-hour scenario, air / slab / walls: ")+fmt(v.next_hour.air_c)+" / "+fmt(v.next_hour.slab_c)+" / "+fmt(v.next_hour.wall_c)+" °C"));
+    }
+    box.append(this.node("small",this.t("Model cu trei noduri, coeficienți declarați, aport estimat; senzorii de masă sunt opționali, stările latente necesită stabilizare. Nu este necesar certificat și nu recomandă comenzi.","Three-node model, declared coefficients, estimated heat input; optional mass sensors, latent states require spin-up. Not certified design load or a control recommendation."),"muted"));parent.append(box);
   }
 
   sourceOptimizationDetails(parent,data) {
@@ -1853,11 +1871,12 @@ class IrpatEfficiencyPanel extends HTMLElement {
   advancedContextForm(topology,room=null) {
     const box=this.node("details",undefined,"setup-item");box.append(this.node("summary",room?this.t("Senzori termici suplimentari și legături între camere","Additional thermal sensors and room links"):this.t("Prognoză și context exterior","Forecast and outdoor context")));
     const p=(room||topology).advanced_context||{}, fields={}, neighbors={};
-    const form=this.setupForm(box,this.t("Salvează contextul","Save context"),()=>this.setupAction("advanced_context",{scope:room?"room":"site",id:room?.id,fields:{...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()===""?null:v.type==="number"?Number(v.value):v.value.trim()])),...(room?{neighbors:Object.fromEntries(Object.entries(neighbors).filter(([,v])=>v.value!=="").map(([k,v])=>[k,Number(v.value)]))}:{})}}));
+    const form=this.setupForm(box,this.t("Salvează contextul","Save context"),()=>this.setupAction("advanced_context",{scope:room?"room":"site",id:room?.id,fields:{...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==="checkbox"?v.checked:v.value.trim()===""?null:v.type==="number"?Number(v.value):v.value.trim()])),...(room?{neighbors:Object.fromEntries(Object.entries(neighbors).filter(([,v])=>v.value!=="").map(([k,v])=>[k,Number(v.value)]))}:{})}}));
     const roles=room?[["slab_temperature","Temperatura șapei","Slab temperature"],["wall_temperature","Temperatura masei peretelui","Wall mass temperature"],["window_open","Contact fereastră (binary_sensor)","Window contact (binary_sensor)"],["internal_gain","Aport intern termic (W)","Internal heat gain (W)"],["solar_gain","Aport solar termic (W)","Solar heat gain (W)"],["humidity","Umiditate (%)","Humidity (%)"]]:[["forecast_entity","Prognoză orară (weather.*)","Hourly forecast (weather.*)"],["wind_speed","Vânt","Wind speed"],["outdoor_humidity","Umiditate exterioară","Outdoor humidity"],["ground_temperature","Temperatura solului","Ground temperature"],["solar_irradiance","Iradiere solară W/m² (opțional)","Solar irradiance W/m² (optional)"]];
     for(const [k,ro,en] of roles)fields[k]=this.setupField(form.form,this.t(ro,en),"text",p[k]||"");
     if(room){
       for(const [k,ro,en] of [["slab_air_h_w_k","Conductanță șapă–aer (W/K)","Slab–air conductance (W/K)"],["wall_air_h_w_k","Conductanță perete–aer (W/K)","Wall–air conductance (W/K)"],["slab_capacity_fraction","Fracție activă șapă (0–1)","Active slab fraction (0–1)"],["wall_capacity_fraction","Fracție activă pereți (0–1)","Active wall fraction (0–1)"],["solar_to_slab_fraction","Fracție aport solar spre șapă (0–1)","Solar gain fraction to slab (0–1)"]]){fields[k]=this.setupField(form.form,this.t(ro,en),"number",p[k]??"");fields[k].step="any";}
+      for(const [k,ro,en] of [["use_adaptive_distribution","Accept distribuția istorică estimată pentru modelul dinamic","Accept estimated historical distribution in dynamic model"],["zero_gain_scenario","Accept scenariul zero pentru aporturi nemăsurate (nu valori reale)","Accept zero scenario for unmeasured gains (not actual values)"]]){const label=this.node("label"),input=this.node("input");input.type="checkbox";input.checked=p[k]===true;fields[k]=input;label.append(input,this.node("span",this.t(ro,en)));form.form.append(label);}
       for(const other of topology.rooms.filter(r=>r.id!==room.id)){neighbors[other.id]=this.setupField(form.form,this.t("Conductanță către ","Conductance to ")+other.name+" (W/K)","number",p.neighbors?.[other.id]??"");neighbors[other.id].step="any";}
     }
     form.form.append(this.node("small",this.t("Introdu ID-uri HA reale și parametri cunoscuți; gol = necunoscut. Nu se inventează valori și nu se comandă echipamente.","Enter real HA entity IDs and known parameters; blank = unknown. No invented values or equipment commands."),"muted"));

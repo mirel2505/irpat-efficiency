@@ -57,10 +57,6 @@ def hourly_review(topology,observation,physics,diagnostics,context,start):
         rooms=served_rooms(topology,s)
         if not rooms: continue
         room_ids={q["id"] for q in rooms}
-        if any(q["id"] not in physics or physics[q["id"]].get("status")!="estimated_room_heat" for q in rooms):
-            # The historical curve fit only needs synchronized source and room
-            # observations, not the RC4 estimated allocation.
-            pass
         values=[observation.get("rooms",{}).get(q["id"],{}) for q in rooms]
         if all(x.get("status")=="observed_heating" and x.get("source_id")==sid and finite(x.get("temperature_c")) and finite(x.get("outdoor_c")) for x in values):
             r["room_errors_c"]={q["id"]:x["temperature_c"]-q["heating_target_c"] for q,x in zip(rooms,values)}

@@ -12,6 +12,7 @@ from .adaptive_evidence import hourly_reports, flow_distribution, summarize as s
 from .advanced_context import hourly_context as context_hour, summarize as summarize_context
 from .forecast_model import analyze as analyze_forecast
 from .source_optimization import hourly_review, summarize as summarize_optimization
+from .dynamic_room import hourly as dynamic_hour, summarize as summarize_dynamic
 
 HOUR=3600
 SLOT=300
@@ -109,13 +110,15 @@ def make_report(topology,epoch,start,samples,journal,advice,*,configuration_chan
     forecast=max(forecasts,key=lambda x:x["issued_at"]) if forecasts and not configuration_changed else None
     context=context_hour(samples,start) if not configuration_changed else {}
     physics=hourly_context(topology,observation,hydraulics,start) if not configuration_changed else {}
+    distribution=flow_distribution(topology,journal,observation,start,epoch) if not configuration_changed else {}
     return {"start":start,"end":end,"epoch":epoch,"sample_count":len(rows),"expected":12,
             "thermal_observation":observation,
             "adaptive_reports":hourly_reports(samples,start) if not configuration_changed else {},
             "advanced_context":context,
             "source_optimization":hourly_review(topology,observation,physics,diagnostics,context,start) if not configuration_changed else {},
             "weather_forecast":forecast,
-            "adaptive_distribution":flow_distribution(topology,journal,observation,start,epoch) if not configuration_changed else {},
+            "adaptive_distribution":distribution,
+            "dynamic_rooms":dynamic_hour(topology,observation,physics,context,distribution) if not configuration_changed else {},
             "room_physics":physics,
             "configuration_changed":configuration_changed,"rooms":rooms,
             "outdoor":stats([x["rooms"].get("__outdoor__") for x in rows]),
@@ -206,7 +209,8 @@ def summary(reports,now):
                      "adaptive_evidence":summarize_adaptive(rows),
                      "advanced_context":summarize_context(rows),
                      "weather_predictions":analyze_forecast(rows,now) if key in ("30d","all") else [],
-                     "source_optimization":summarize_optimization(rows)}
+                     "source_optimization":summarize_optimization(rows),
+                     "dynamic_rooms":summarize_dynamic(rows,now) if key in ("30d","all") else []}
     return result
 
 

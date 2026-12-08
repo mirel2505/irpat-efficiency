@@ -7,6 +7,7 @@ import re
 from .temperature import temperature_c
 
 ROOM_ROLES={"slab_temperature","wall_temperature","window_open","internal_gain","solar_gain","humidity"}
+FLAGS={"use_adaptive_distribution","zero_gain_scenario"}
 SITE_ROLES={"wind_speed","outdoor_humidity","ground_temperature","solar_irradiance"}
 PARAMS={"slab_air_h_w_k":(.1,100000),"wall_air_h_w_k":(.1,100000),"slab_capacity_fraction":(.01,1),"wall_capacity_fraction":(.01,1),"solar_to_slab_fraction":(0,1)}
 HOUR=3600
@@ -28,7 +29,7 @@ def configure(topology,scope,fields,rid=None):
         target=data
         roles=SITE_ROLES
     elif scope=="room":
-        if not set(fields)<=ROOM_ROLES|set(PARAMS)|{"neighbors"}:
+        if not set(fields)<=ROOM_ROLES|set(PARAMS)|FLAGS|{"neighbors"}:
             raise ValueError("invalid_context")
         target=next((r for r in data.get("rooms",[]) if r["id"]==rid),None)
         if target is None:
@@ -46,6 +47,8 @@ def configure(topology,scope,fields,rid=None):
         elif k=="forecast_entity":
             if not entity(v,"weather"):
                 raise ValueError("invalid_context_entity")
+        elif k in FLAGS:
+            if type(v) is not bool: raise ValueError("invalid_context")
         elif k=="neighbors":
             if not isinstance(v,dict) or not set(v)<={r["id"] for r in data["rooms"] if r["id"]!=rid} or any(not finite(h) or not 0<h<=100000 for h in v.values()):
                 raise ValueError("invalid_neighbor_conductance")
