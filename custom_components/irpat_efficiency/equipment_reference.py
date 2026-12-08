@@ -4,6 +4,21 @@ from math import isfinite
 from .weather_reference import factory_curve
 
 PROFILE_ID="hyundai_r32_mono_6_be30"
+BOILER_PROFILE_ID="ariston_genus_one_plus_wifi_24"
+BOILER_REFERENCE={
+    "model":"Ariston GENUS ONE+ WI-FI 24",
+    "product_code":"3301018",
+    "fuel_reference":"G20",
+    "input_pci_kw":[2.5,22.0],
+    "output_80_60_kw":[2.3,21.5],
+    "output_50_30_kw":[2.6,23.6],
+    "low_temperature_range_c":[20,45],
+    "high_temperature_range_c":[35,82],
+    "maximum_heating_pressure_bar":3,
+    "sources":[{"title":"Ariston Romania – GENUS ONE+ WI-FI 24 technical data",
+        "url":"https://www.ariston.com/ro-ro/produse/centrale-termice/condensare/genus-one-wi-fi"}],
+    "advisory_only":True
+}
 CATALOG={
     PROFILE_ID:{
         "model":"HYHC-V6W/D2N8-BE30",
@@ -41,14 +56,21 @@ def finite(v):
 def configure_equipment(topology,source_id,profile,settings=None):
     data=deepcopy(topology)
     source=next((s for s in data.get("sources",[]) if s["id"]==source_id),None)
-    if source is None or source.get("source_type")!="heat_pump":
+    if source is None or source.get("source_type") not in ("heat_pump","gas"):
         raise ValueError("invalid_reference")
     if profile is None:
         source.pop("equipment_profile",None)
         source.pop("controller_reference",None)
         source.pop("capacity_reference",None)
         return data
-    if profile not in CATALOG or not isinstance(settings,dict) or not set(settings)<=set(FIELDS):
+    if profile==BOILER_PROFILE_ID:
+        if source.get("source_type")!="gas" or settings not in ({},None):
+            raise ValueError("invalid_equipment_profile")
+        source["equipment_profile"]=profile
+        source.pop("controller_reference",None)
+        source.pop("capacity_reference",None)
+        return data
+    if source.get("source_type")!="heat_pump" or profile not in CATALOG or not isinstance(settings,dict) or not set(settings)<=set(FIELDS):
         raise ValueError("invalid_equipment_profile")
     if any(not finite(v) or not FIELDS[k][0]<=v<=FIELDS[k][1] for k,v in settings.items()):
         raise ValueError("invalid_equipment_profile")
@@ -63,6 +85,8 @@ def configure_equipment(topology,source_id,profile,settings=None):
     return data
 
 def reference(source):
+    if source.get("source_type")=="gas" and source.get("equipment_profile")==BOILER_PROFILE_ID:
+        return deepcopy(BOILER_REFERENCE)
     if source.get("source_type")!="heat_pump" or source.get("equipment_profile") not in CATALOG:
         return None
     data=deepcopy(CATALOG[source["equipment_profile"]])
@@ -83,7 +107,7 @@ def heating_flow_review(source,flows):
     """Only passed, aligned heating snapshots; published interval is a reference,
     not a diagnosis of flow switch, absolute hardware limit or adjustment target."""
     ref=reference(source)
-    if ref is None:
+    if ref is None or "published_flow_range_m3h" not in ref:
         return None
     lo,hi=ref["published_flow_range_m3h"]
     numbers=[v for v in flows if finite(v) and v>0]
@@ -95,7 +119,7 @@ def declared_curve_reference(source,outdoor_c):
     """Linear clamped illustration of manually entered curve 9 points;
     not the controller output, active curve, or verified controller algorithm."""
     ref=reference(source)
-    if not ref or not finite(outdoor_c):
+    if not ref or "controller_reference" not in ref or not finite(outdoor_c):
         return None
     s=ref["controller_reference"]
     if not all(k in s for k in ("T4H1","T4H2","T1SETH1","T1SETH2")) or s["T4H1"]>=s["T4H2"] or s["T1SETH1"]<s["T1SETH2"]:
@@ -106,7 +130,7 @@ def declared_curve_reference(source,outdoor_c):
 
 def selected_curve_reference(source,outdoor_c):
     ref=reference(source)
-    if not ref:
+    if not ref or "controller_reference" not in ref:
         return None
     s=ref["controller_reference"]
     n=s.get("declared_curve")
@@ -118,7 +142,7 @@ def selected_curve_reference(source,outdoor_c):
 def controller_context(source,outdoor_c):
     """Documented configuration checks, not a reconstruction of live firmware."""
     ref=reference(source)
-    if not ref:
+    if not ref or "controller_reference" not in ref:
         return None
     s=ref["controller_reference"]
     findings=[]

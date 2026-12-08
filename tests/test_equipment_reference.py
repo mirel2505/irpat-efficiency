@@ -61,3 +61,15 @@ class EquipmentTests(unittest.TestCase):
         self.assertIn("below_declared_heating_threshold",v["findings"])
         self.assertIn("within_declared_ahs_outdoor_condition",v["findings"])
         self.assertTrue(v["advisory_only"])
+
+
+    def test_ariston_reference_is_explicit_and_fuel_specific(self):
+        from custom_components.irpat_efficiency.equipment_reference import BOILER_PROFILE_ID,controller_context
+        s=configure_equipment(self.t,"b",BOILER_PROFILE_ID,{})["sources"][1]
+        q=reference(s)
+        self.assertEqual(q["fuel_reference"],"G20")
+        self.assertEqual(q["output_50_30_kw"],[2.6,23.6])
+        self.assertIsNone(heating_flow_review(s,[1]))
+        self.assertIsNone(controller_context(s,0))
+        self.assertIsNone(reference(configure_equipment({"sources":[s]},"b",None)["sources"][0]))
+        with self.assertRaises(ValueError): configure_equipment(self.t,"s",BOILER_PROFILE_ID,{})

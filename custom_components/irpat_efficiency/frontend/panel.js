@@ -1434,6 +1434,14 @@ class IrpatEfficiencyPanel extends HTMLElement {
   equipmentReferenceDetails(parent,v) {
     const d=this.node("details",undefined,"journal-record");
     d.append(this.node("summary",this.t("Referințe documentate · ","Documented references · ")+v.model));
+    if(v.fuel_reference){
+      d.append(this.node("p",v.model+" · "+v.product_code+" · "+this.t("Referință gaz natural","Natural gas reference")+" "+v.fuel_reference));
+      d.append(this.node("p",this.t("Putere utilă 80/60°C: ","Output 80/60°C: ")+v.output_80_60_kw.join("–")+" kW · 50/30°C: "+v.output_50_30_kw.join("–")+" kW"));
+      d.append(this.node("p",this.t("Regim tur jos / înalt: ","Low / high supply range: ")+v.low_temperature_range_c.join("–")+" / "+v.high_temperature_range_c.join("–")+" °C"));
+      d.append(this.node("small",this.t("Valorile G20 nu se aplică automat la GPL G30/G31. Pentru costuri folosește măsurători și randament confirmat; nu configura arzătorul din integrare.","G20 ratings are not automatically applicable to LPG G30/G31. Use measured fuel and confirmed efficiency for costs; no burner configuration."),"muted"));
+      for(const s of v.sources||[]){const link=this.node("a",s.title);link.href=s.url;link.target="_blank";link.rel="noopener noreferrer";d.append(link);}
+      parent.append(d);return;
+    }
     for(const x of v.nominal_heating||[])d.append(this.node("p","A"+x.outdoor_c+"/W"+x.supply_c+" · "+x.thermal_kw+" kW / "+x.electric_kw+" kW · COP "+x.cop+" · ΔT "+(x.supply_c-x.return_c)+" °C"));
     d.append(this.node("p",this.t("Interval de debit publicat: ","Published flow range: ")+v.published_flow_range_m3h.join("–")+" m³/h · Hmax "+v.pump_max_head_m+" m"));
     d.append(this.node("small",this.t("Puncte nominale, nu limite simultane și nu ținte de funcționare. COP real depinde de condiții, putere și agent termic.","Rated points, not simultaneous limits or operating targets. Actual COP depends on conditions, load and fluid."),"muted"));
@@ -2059,6 +2067,12 @@ class IrpatEfficiencyPanel extends HTMLElement {
             if(grid){const remove=this.setupForm(cap,this.t("Elimină referința","Remove reference"),()=>this.setupAction("capacity_reference",{id:source.id,content:null}));remove.finish();}
             row.append(cap);
           }
+        }
+        if(source.source_type==="gas"){
+          const ref=this.node("details",undefined,"remove-confirm");ref.append(this.node("summary",this.t("Model documentat centrală","Documented boiler model")));
+          const form=this.setupForm(ref,this.t("Salvează referința","Save reference"),()=>this.setupAction("equipment_reference",{id:source.id,profile:model.value||null,settings:{}}));
+          const model=this.setupField(form.form,this.t("Model confirmat","Confirmed model"),"select",source.equipment_profile||"",[["",this.t("Generic / neconfirmat","Generic / unconfirmed")],["ariston_genus_one_plus_wifi_24","Ariston GENUS ONE+ WI-FI 24 · 3301018"]]);
+          form.form.append(this.node("small",this.t("Confirmă codul de pe etichetă. Datele nominale G20 nu sunt date GPL.","Confirm nameplate code. G20 nominal data are not LPG data."),"muted"));form.finish();row.append(ref);
         }
         const roles=[
           ["supply_temperature","Temperatură tur","Supply temperature"],["return_temperature","Temperatură retur","Return temperature"],

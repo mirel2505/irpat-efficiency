@@ -21,3 +21,6 @@ Timestamp audit: persist the actual ISO report time, not an approximation from s
 
 ## Private capacity table import
 - Found Hyundai engineering grid Table 2-5.2 in user-supplied restricted documentation. Derived machine-readable 17 outdoor × 9 supply × 3 modulation grid stored separately in owner's private repository, not bundled or linked in public code. Exact nominal A7/W35, W45 and W55 checks reject mismatched 8 kW or other tables. 393 nonmissing triplets. Local administrator can import JSON after selecting exact equipment profile; missing cells preserved; interpolation requires every adjacent corner and no extrapolation. For a complete aligned heating hour, compare lab reference at mean outdoor/supply; not a measured power claim, firmware limit or advice gate. Original source was read as text; table order checked using three independent nominal anchors; no claim of full physical equivalence of revisions.
+
+## Boiler reference
+- Opt-in Ariston GENUS ONE+ WI-FI 24 product code 3301018, official Romanian product data. Reference G20 input/output and low/high supply ranges, explicitly not LPG performance. No combustion settings, automatic application or gas-to-LPG conversion. Older Genus ONE variants remain generic until exact model confirmed. Existing hybrid evidence and fuel cost model are unchanged.
