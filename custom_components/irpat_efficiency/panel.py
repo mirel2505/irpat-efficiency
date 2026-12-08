@@ -33,6 +33,7 @@ from .adjustment_memory import DECISIONS
 from .flow_trial import trial_candidate
 from .hybrid_evidence import read_modes
 from .data_export import CSV_SECTIONS, capture as capture_export, serialize as serialize_export
+from .intelligence import summary as intelligence_summary
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -769,8 +770,8 @@ def ws_weekly_report(hass, connection, msg):
     vol.Optional("offset", default=0): vol.All(int, vol.Range(min=0,max=2160)),
 })
 @websocket_api.require_admin
-@callback
-def ws_intelligence(hass, connection, msg):
+@websocket_api.async_response
+async def ws_intelligence(hass, connection, msg):
     runtime=hass.data.get(DOMAIN,{})
     monitor=runtime.get("intelligence_monitors",{}).get(msg["entry_id"])
     if monitor is None or msg["entry_id"] not in runtime.get("active_entries",set()):
@@ -778,8 +779,14 @@ def ws_intelligence(hass, connection, msg):
         return
     entry=hass.config_entries.async_get_entry(msg["entry_id"])
     journal=runtime["journals"][msg["entry_id"]]
-    connection.send_result(msg["id"],monitor.overview(dt_util.utcnow().timestamp(),msg["offset"],
-        topology=entry.options.get("topology",empty_topology()),journal=journal.entries))
+    now=dt_util.utcnow().timestamp()
+    data,rows=monitor.overview_snapshot(now,msg["offset"],
+        topology=entry.options.get("topology",empty_topology()),journal=journal.entries)
+    data["summary"]=await hass.async_add_executor_job(intelligence_summary,rows,now)
+    if runtime.get("intelligence_monitors",{}).get(msg["entry_id"]) is not monitor or msg["entry_id"] not in runtime.get("active_entries",set()):
+        connection.send_error(msg["id"],"invalid_reference","Installation changed during analysis")
+        return
+    connection.send_result(msg["id"],data)
 
 
 async def async_register(hass):

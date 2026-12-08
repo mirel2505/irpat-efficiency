@@ -5,10 +5,9 @@ reference choices and the documented SAP air convention. No device writes.
 A full-layer storage inventory is not an identified effective thermal mass.
 """
 from copy import deepcopy
-from math import isfinite, exp
+from math import isfinite, expm1
 from statistics import mean, median
 from datetime import datetime
-from .calculations import thermal_power_w
 
 HOUR=3600
 FIELDS={
@@ -227,7 +226,7 @@ def _predict(row,fraction,loss_factor):
     if c<=0:
         return None
     q=row["allocated_heat_w"]-loss_factor*row["declared_loss_w"]
-    return q/c if h<=1e-9 else (q/h)*(1-exp(-h/c))
+    return q/c if h<=1e-9 else (q/h)*(-expm1(-h/c))
 
 def _score(rows,f,l):
     return mean(abs(y-_predict(v,f,l)) for v,y in rows)
@@ -236,6 +235,7 @@ def summarize(reports,now):
     """Independent holdout for physically constrained candidate; RC3 unchanged."""
     reports=sorted(reports,key=lambda r:r["start"])[-720:]
     last={}
+    trends={}
     examples={}
     cooling={}
     off={}
@@ -251,16 +251,19 @@ def summarize(reports,now):
             if key not in keys or last[key][0]!=start-HOUR:
                 last.pop(key,None)
                 off.pop(key,None)
+                trends.pop(key,None)
         for rid,v in contexts.items():
             key=(epoch,rid)
-            latest[key]=(start,v)
+            latest[key]=(start,v if key in keys else {k:value for k,value in {**v,"status":"excluded_quality_or_change"}.items() if k not in ("allocated_heat_w","declared_loss_w","manual_flow_lmin","source_flow_m3h","snapshot_at")})
             if key not in keys or v.get("status") not in ("estimated_room_heat","observed_off"):
                 last.pop(key,None)
                 off.pop(key,None)
+                trends.pop(key,None)
                 continue
             prev=last.get(key)
             last[key]=(start,v)
             if v["status"]=="observed_off":
+                trends.pop(key,None)
                 run=off.get(key,0)+1
                 off[key]=run
                 if run>=7 and prev and prev[1]["status"]=="observed_off":
@@ -271,12 +274,21 @@ def summarize(reports,now):
                 continue
             off.pop(key,None)
             if not prev or prev[1]["status"]!="estimated_room_heat" or prev[1].get("source_id")!=v.get("source_id"):
+                trends.pop(key,None)
                 continue
             old=prev[1]
+            # Never train across a newly observed manual distribution snapshot.
+            if old.get("snapshot_at")!=v.get("snapshot_at"):
+                trends.pop(key,None)
+                continue
+            trend=trends.get(key)
+            delta=v["temperature_c"]-old["temperature_c"]
+            trends[key]=delta
             inv=old["inventory"]
             if not inv.get("complete_envelope") or not finite(inv.get("declared_storage_wh_k")) or inv["known_solid_storage_wh_k"]<=0 or not finite(old.get("declared_loss_w")):
                 continue
-            examples.setdefault((epoch,rid,v["source_id"]),[]).append((start,old,v["temperature_c"]-old["temperature_c"]))
+            if trend is not None:
+                examples.setdefault((epoch,rid,v["source_id"]),[]).append((start,old,delta,trend))
     result=[]
     for (epoch,rid),(at,v) in latest.items():
         item={"epoch":epoch,"room_id":rid,"room":v["name"],"inventory":v["inventory"],"last_hour":at,
@@ -294,22 +306,35 @@ def summarize(reports,now):
             if len(rows)<120 or rows[-1][0]-rows[0][0]<7*24*HOUR:
                 continue
             n=len(rows); b1=rows[int(.6*n)][0]; b2=rows[int(.8*n)][0]
-            train=[(v,y) for t,v,y in rows if t<b1]
-            valid=[(v,y) for t,v,y in rows if b1+7*HOUR<=t<b2]
-            test=[(v,y) for t,v,y in rows if t>=b2+7*HOUR]
+            train=[(v,y) for t,v,y,_ in rows if t<b1]
+            valid=[(v,y) for t,v,y,_ in rows if b1+7*HOUR<=t<b2]
+            test_rows=[(v,y,tr) for t,v,y,tr in rows if t>=b2+7*HOUR]
+            test=[(v,y) for v,y,_ in test_rows]
             if len(train)<48 or len(valid)<16 or len(test)<16:
+                continue
+            bounds={k:(min(q[k] for q,_ in train),max(q[k] for q,_ in train)) for k in ("allocated_heat_w","temperature_c","outdoor_c","declared_loss_w")}
+            def in_domain(q):
+                return all(lo-1e-9<=q[k]<=hi+1e-9 for k,(lo,hi) in bounds.items())
+            original_valid,original_test=len(valid),len(test)
+            valid=[(q,y) for q,y in valid if in_domain(q)]
+            test_rows=[(q,y,tr) for q,y,tr in test_rows if in_domain(q)]
+            test=[(q,y) for q,y,_ in test_rows]
+            if len(valid)<max(16,.8*original_valid) or len(test)<max(16,.8*original_test):
+                m["status"]="out_of_domain"
                 continue
             # Fixed bounded grid, train first; validation selects among best
             # five training candidates, test is never used for selection.
             candidates=sorted((_score(train,f,l),f,l) for f in (.05,.1,.2,.4,.6,.8,1) for l in (.5,.75,1,1.5,2))
             _,f,l=min((_score(valid,f,l),f,l) for _,f,l in candidates[:5])
             mae=_score(test,f,l); persistence=mean(abs(y) for _,y in test)
-            m.update(test_mae_c=mae,persistence_mae_c=persistence,test_count=len(test),
+            trend_mae=mean(abs(y-tr) for _,y,tr in test_rows)
+            baseline=min(persistence,trend_mae)
+            m.update(test_mae_c=mae,persistence_mae_c=persistence,trend_mae_c=trend_mae,test_count=len(test),
                      effective_storage_fraction_candidate=f,loss_multiplier_candidate=l,
-                     status="holdout_passed" if persistence>.02 and mae<=.3 and mae<=.9*persistence else "not_validated")
+                     status="holdout_passed" if baseline>.02 and mae<=.3 and mae<=.9*baseline else "not_validated")
             if m["status"]=="holdout_passed" and at==int(now)//HOUR*HOUR-HOUR and v.get("status")=="estimated_room_heat" and v.get("source_id")==sid and finite(v.get("declared_loss_w")):
                 # Refuse extrapolation beyond training heat and indoor/outdoor ranges.
-                if all(min(q[k] for q,_ in train)<=v[k]<=max(q[k] for q,_ in train) for k in ("allocated_heat_w","temperature_c","outdoor_c","declared_loss_w")):
+                if (epoch,rid) in last and last[(epoch,rid)][0]==at and in_domain(v):
                     delta=_predict(v,f,l)
                     if abs(delta)<=2:
                         m["conditional_next_hour_c"]=v["temperature_c"]+delta

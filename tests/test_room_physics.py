@@ -63,3 +63,44 @@ class RoomPhysicsTests(unittest.TestCase):
         self.assertLess(_predict({**v,"allocated_heat_w":0},.2,1),0)
     def test_legacy_reports_ignored(self):
         self.assertEqual(summarize([{"start":0,"epoch":"e"}],3600),[])
+
+    def model_series(self,n=300):
+        t=self.configured()
+        start,o,h=self.fixture()
+        v=hourly_context(t,o,h,start)["r"]
+        inv=v["inventory"]
+        temp=21.
+        out=[]
+        for i in range(n):
+            outside=float((i*7)%11)-5
+            loss=inv["outdoor_h_w_k"]*(temp-outside)+inv["ground_h_w_k"]*(temp-inv["ground_temperature_c"])
+            # Periodic balanced net heat, exact synthetic one-node dynamics.
+            heat=loss+((i%5)-2)*180
+            x={**v,"temperature_c":temp,"outdoor_c":outside,"declared_loss_w":loss,"allocated_heat_w":heat,"snapshot_at":start+(i//48)*48*3600-3600}
+            out.append({"start":start+i*3600,"epoch":"e","room_physics":{"r":x}})
+            temp+=_predict(x,.2,1)
+        return out,start+n*3600
+    def test_independent_physical_model(self):
+        rows,now=self.model_series()
+        m=summarize(rows,now)[0]["models"][0]
+        self.assertEqual(m["status"],"holdout_passed")
+        self.assertAlmostEqual(m["test_mae_c"],0,places=7)
+        self.assertEqual(m["effective_storage_fraction_candidate"],.2)
+        self.assertEqual(m["loss_multiplier_candidate"],1)
+    def test_suspect_latest_never_forecast(self):
+        rows,now=self.model_series()
+        rows[-1]["diagnostics"]={"z":{"sensor_quality":{"r":{}}}}
+        r=summarize(rows,now)[0]
+        self.assertEqual(r["last_observation"]["status"],"excluded_quality_or_change")
+        self.assertNotIn("allocated_heat_w",r["last_observation"])
+        self.assertNotIn("conditional_next_hour_c",r["models"][0])
+    def test_natural_decay_not_a_physical_constant(self):
+        t=self.configured();start,o,h=self.fixture()
+        o["rooms"]["r"].update(status="observed_off",source_id=None)
+        rows=[]
+        for i in range(14):
+            o["rooms"]["r"]["temperature_c"]=22-i*.1
+            rows.append({"start":start+i*3600,"epoch":"e","room_physics":hourly_context(t,o,h,start+i*3600)})
+        result=summarize(rows,start+14*3600)[0]["natural_decay"]
+        self.assertEqual(result["basis"],"observed_after_six_hours_off_not_physical_tau")
+        self.assertEqual(result["count"],8)

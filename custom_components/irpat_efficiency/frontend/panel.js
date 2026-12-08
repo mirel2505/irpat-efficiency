@@ -1474,8 +1474,8 @@ class IrpatEfficiencyPanel extends HTMLElement {
       else d.append(this.node("small",this.t("Aport neestimat: necesită debite manuale complete și recente, debit sursă compatibil, proprietăți agent și încălzire izolată confirmată.","Heat not estimated: requires recent complete manual flows, compatible source flow, fluid properties and confirmed isolated heating."),"muted"));
       if(r.natural_decay)d.append(this.node("p",this.t("Răcire naturală observată: ","Observed natural cooling: ")+fmt(r.natural_decay.apparent_time_h)+" h · n="+r.natural_decay.count+this.t(" · indicator aparent, nu constantă fizică"," · apparent indicator, not physical constant")));
       for(const m of r.models||[]){
-        d.append(this.node("p",m.eligible_examples+this.t(" exemple eligibile · "," eligible examples · ")+({collecting:this.t("Colectare","Collecting"),not_validated:this.t("Nevalidat","Not validated"),holdout_passed:this.t("Test temporal trecut","Temporal test passed")}[m.status]||m.status)));
-        if(Number.isFinite(m.test_mae_c))d.append(this.node("small","MAE "+fmt(m.test_mae_c)+" °C · "+this.t("persistență ","persistence ")+fmt(m.persistence_mae_c)+" °C · n="+m.test_count,"muted"));
+        d.append(this.node("p",m.eligible_examples+this.t(" exemple eligibile · "," eligible examples · ")+({collecting:this.t("Colectare","Collecting"),not_validated:this.t("Nevalidat","Not validated"),out_of_domain:this.t("În afara domeniului învățat","Outside training domain"),holdout_passed:this.t("Test temporal trecut","Temporal test passed")}[m.status]||m.status)));
+        if(Number.isFinite(m.test_mae_c))d.append(this.node("small","MAE "+fmt(m.test_mae_c)+" °C · "+this.t("persistență ","persistence ")+fmt(m.persistence_mae_c)+" °C · "+this.t("tendință ","trend ")+fmt(m.trend_mae_c)+" °C · n="+m.test_count,"muted"));
         if(Number.isFinite(m.conditional_next_hour_c))d.append(this.node("p",this.t("Estimare orară condiționată: ","Conditional hourly estimate: ")+fmt(m.conditional_next_hour_c)+" °C"));
       }
       parent.append(d);
@@ -1783,9 +1783,10 @@ class IrpatEfficiencyPanel extends HTMLElement {
     this.setupBusy=false; this.render();
   }
 
-  roomPhysicsForm(room) {
+  roomPhysicsForm(room,preview) {
     const box=this.node("details",undefined,"setup-item");box.append(this.node("summary",this.t("Construcție, inerție și pierderi (opțional)","Construction, thermal mass and losses (optional)")));
     const p=room.room_physics||{}, fields={};
+    if(preview){const fmt=v=>Number.isFinite(v)?(v/1000).toFixed(2):"—";box.append(this.node("p",this.t("Capacitate declarată: șapă / pereți / total ","Declared storage: screed / walls / total ")+fmt(preview.capacity_wh_k?.screed)+" / "+fmt(preview.capacity_wh_k?.wall)+" / "+fmt(preview.declared_storage_wh_k)+" kWh/K"));}
     const form=this.setupForm(box,this.t("Salvează modelul fizic","Save physical model"),()=>this.setupAction("room_physics",{id:room.id,fields:Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==="checkbox"?v.checked:v.value.trim()===""?null:Number(v.value)]))}));
     const groups=[
       ["Geometrie","Geometry",[["height_m","Înălțime (m)","Height (m)"],["heated_floor_m2","Suprafață IPAT (m²)","Heated floor area (m²)"]]],
@@ -2026,7 +2027,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         const heat=this.setupField(f.form,this.t("Temperatură dorită iarna (°C)","Desired winter temperature (°C)"),"number",room.heating_target_c);
         const cool=this.setupField(f.form,this.t("Temperatură dorită vara (°C)","Desired summer temperature (°C)"),"number",room.cooling_target_c);
         f.finish();
-        row.append(this.roomPhysicsForm(room));
+        row.append(this.roomPhysicsForm(room,d.room_physics_preview?.[room.id]));
         const cf=this.setupForm(row,this.t("Salvează toleranța","Save tolerance"),()=>this.setupAction("comfort_tolerance",{id:room.id,value:Number(tol.value)}));
         const tol=this.setupField(cf.form,this.t("Toleranță confort ± °C","Comfort tolerance ± °C"),"number",room.comfort_tolerance_c??.3);tol.min=.1;tol.max=2;tol.step=.1;tol.required=true;cf.form.append(this.node("small",this.t("Pentru afișarea confortului; pragurile algoritmului hidraulic rămân neschimbate.","For comfort display; hydraulic algorithm thresholds remain unchanged."),"muted"));cf.finish();
         const mfCond=this.setupForm(row,this.t("Salvează marja anti-condens","Save condensation margin"),()=>this.setupAction("condensation_margin",{id:room.id,value:Number(cm.value)}));

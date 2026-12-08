@@ -116,14 +116,20 @@ class IntelligenceMonitor:
             raise
         self.save_failed=False
 
-    def overview(self,now,offset=0,limit=24,topology=None,journal=()):
+    def overview_snapshot(self,now,offset=0,limit=24,topology=None,journal=()):
         end=int(now)//HOUR*HOUR
         rows=[r for r in reversed(self.reports) if end-RETENTION*HOUR<=r["start"]<end]
+        # Reports are immutable after append; the worker reads a stable list.
         return {"reports":deepcopy(rows[offset:offset+limit]),"total":len(rows),
                 "next_offset":offset+limit if offset+limit<len(rows) else None,
-                "summary":summary(rows[::-1],now),"retention_days":90,
+                "retention_days":90,
                 "save_failed":self.save_failed,"partial_hour_saved":self.start is not None and not self.save_failed,
-                "flow_history":hydraulic_history(topology,journal) if topology is not None else []}
+                "flow_history":hydraulic_history(topology,journal) if topology is not None else []},rows[::-1]
+
+    def overview(self,now,offset=0,limit=24,topology=None,journal=()):
+        data,rows=self.overview_snapshot(now,offset,limit,topology,journal)
+        data["summary"]=summary(rows,now)
+        return data
 
     async def async_close(self):
         self.closed=True

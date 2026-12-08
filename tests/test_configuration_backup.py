@@ -41,3 +41,13 @@ class BackupTests(unittest.TestCase):
                 self.prepare(content=json.dumps(doc))
         with self.assertRaises(ValueError):
             self.prepare(content='{"format":1,"format":2}')
+
+    def test_restore_room_physics(self):
+        from custom_components.irpat_efficiency.room_physics import configure_room
+        rid=self.t["rooms"][0]["id"]
+        t=configure_room(self.t,rid,{"screed_cm":6.2,"heated_floor_m2":20})
+        result,review=self.prepare(t)
+        self.assertEqual(result,self.t)
+        self.assertEqual(review["count"],1)
+        result,_=self.prepare(content=export(t,"entry",None))
+        self.assertEqual(result,t)

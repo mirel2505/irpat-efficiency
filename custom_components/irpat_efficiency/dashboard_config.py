@@ -20,7 +20,7 @@ from .capacity_reference import configure_capacity
 from .operation_mode import configure_mode, MODES
 from .accounting_meter import configure_raw_meter, meter_unit
 from .building_details import configure_building
-from .room_physics import configure_room
+from .room_physics import configure_room, inventory as room_inventory
 
 
 def revision(entry):
@@ -87,6 +87,7 @@ def snapshot(hass, entry):
             "native_floors": floors, "native_areas": areas,
             "entities": list(temperature_entities(hass).values()),
             "room_temperatures": read_rooms(hass, topology),
+            "room_physics_preview": {r["id"]:room_inventory(topology,r) for r in topology.get("rooms",[])},
             "source_entities": source_entities(hass),
             "source_readings": [s for s in read_telemetry(hass, topology) if s["group"] == "sources"]}
 
