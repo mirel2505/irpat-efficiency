@@ -5,6 +5,7 @@ from math import isfinite
 from statistics import mean
 from copy import deepcopy
 from .temperature import comfort_tolerance
+from .thermal_response import observed_hour, response_summary
 
 HOUR=3600
 SLOT=300
@@ -97,6 +98,7 @@ def make_report(topology,epoch,start,samples,journal,advice,*,configuration_chan
              "adjustment_effect":{k:deepcopy(v) for k,v in a.get("adjustment_effect",{}).items()
                   if k in ("status","snapshot_id","outcome","room_id","circuit_id","before_error_c","after_error_c","before_relative_error_c","after_relative_error_c","saved_review")}}
     return {"start":start,"end":end,"epoch":epoch,"sample_count":len(rows),"expected":12,
+            "thermal_observation":observed_hour(topology,samples,start,changed=configuration_changed),
             "configuration_changed":configuration_changed,"rooms":rooms,
             "outdoor":stats([x["rooms"].get("__outdoor__") for x in rows]),
             "telemetry":telemetry,"source_modes":modes,"source_metrics":metrics,
@@ -179,7 +181,8 @@ def summary(reports,now):
                      "diagnostic_statuses":dict(statuses),"recommendations":list(recommendations.values()),
                      "telemetry":list(telemetry.values()),"source_modes":list(modes.values()),
                      "adjustment_effects":list(effects.values()),
-                     "manual_events":sum(len(m["events"]) for r in rows for m in r["hydraulics"].values())}
+                     "manual_events":sum(len(m["events"]) for r in rows for m in r["hydraulics"].values()),
+                     "thermal_response":response_summary(rows)}
     return result
 
 

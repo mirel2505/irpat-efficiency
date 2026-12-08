@@ -1400,6 +1400,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       for(const v of s.telemetry||[]){const result=v.count?format(v.mean)+" "+(v.unit||"")+" · "+this.t("min/max ","min/max ")+format(v.min)+"/"+format(v.max):v.on||v.off?this.t("pornit/oprit ","on/off ")+v.on+"/"+v.off:"—";body.append(this.node("p",v.owner+" · "+(roles[v.role]||this.t("Senzor","Sensor"))+" · "+result+" · "+(v.count+v.on+v.off)+"/"+v.expected));}
       for(const v of s.source_modes||[])body.append(this.node("p",v.name+" · "+Object.entries(v.samples).map(([m,n])=>(modeNames[m]||modeNames.unknown)+": "+n).join(" · ")));
       for(const [k,n] of Object.entries(s.diagnostic_statuses||{}))body.append(this.node("p",state(k)+" · "+n+" "+this.t("analize","analyses")));
+      this.thermalResponseDetails(body,s.thermal_response);
       body.append(this.node("h3",this.t("Evaluarea și învățarea reglajelor","Adjustment evaluation and learning")));
       for(const e of s.adjustment_effects||[])body.append(this.node("p",(e.room||e.zone)+" · "+({improved:this.t("Echilibru îmbunătățit","Improved balance"),worsened:this.t("Echilibru agravat","Worsened balance"),overshot:this.t("Reglaj excesiv","Overshot"),inconclusive:this.t("Neconcludent","Inconclusive")}[e.outcome]||this.t("Necunoscut","Unknown"))+" · "+(e.saved_review?this.t("Evaluare salvată","Saved review"):this.t("Necesită confirmare","Needs confirmation"))));
       body.append(this.node("h3",this.t("Recomandări distincte","Distinct recommendations")));
@@ -1427,6 +1428,23 @@ class IrpatEfficiencyPanel extends HTMLElement {
     box.addEventListener("toggle",()=>{if(box.open&&!data)load();});refresh.addEventListener("click",()=>{offset=0;load();});period.addEventListener("change",draw);
     previous.addEventListener("click",()=>{offset=Math.max(0,offset-24);load();});next.addEventListener("click",()=>{if(data?.next_offset!=null){offset=data.next_offset;load();}});
     return box;
+  }
+
+  thermalResponseDetails(parent,data) {
+    if(!data)return;
+    const fmt=v=>Number.isFinite(v)?v.toFixed(2):"—";
+    parent.append(this.node("h3",this.t("Răspuns termic observat · RC3","Observed thermal response · RC3")));
+    parent.append(this.node("p",this.t("Observații pe intervale de 3 ore, fără predicții sau reglaje automate. Se separă regimurile, sursele și condițiile hidraulice.","Three-hour observations, not predictions or automatic adjustments. Operating modes, sources and hydraulic conditions are separated."),"muted"));
+    const modes={heating:this.t("Încălzire","Heating"),heating_defrost_unverified:this.t("Încălzire, degivrare neconfirmată","Heating, defrost unverified"),off:this.t("Oprit","Off"),defrost:this.t("Degivrare","Defrost"),cooling:this.t("Răcire","Cooling"),dhw:this.t("Apă caldă","DHW"),standby:this.t("Așteptare","Standby"),unknown:this.t("Necunoscut","Unknown")};
+    for(const s of data.sources||[])parent.append(this.node("p",s.name+" · "+Object.entries(s.regimes||{}).map(([m,n])=>(modes[m]||m)+": "+n).join(" · ")+" · "+this.t("eșantioane hidraulice sincronizate ","aligned hydraulic samples ")+s.matched_heating_slots));
+    for(const v of data.room_responses||[]){
+      const label=v.regime==="observed_heating"?this.t("Încălzire","Heating"):this.t("Oprire raportată","Reported off");
+      const band=(n,step,unit)=>Number.isFinite(n)?fmt(n)+"–"+fmt(n+step)+" "+unit:"—";
+      const text=v.room+" · "+label+" · "+fmt(v.median_rate_c_h)+" °C/h · "+v.windows+this.t(" intervale"," windows")+" · "+this.t("exterior ","outdoor ")+band(v.outdoor_band_start_c,5,"°C")+" · "+this.t("tur ","supply ")+band(v.supply_band_start_c,5,"°C")+" · "+this.t("debit ","flow ")+band(v.flow_band_start_m3h,.25,"m³/h")+" · "+(v.status==="observed_pattern"?this.t("Tipar observat","Observed pattern"):this.t("Date în colectare","Collecting evidence"));
+      parent.append(this.node("p",text));
+    }
+    if(!data.room_responses?.length)parent.append(this.node("p",this.t("Date insuficiente pentru compararea răspunsului camerelor.","Insufficient evidence to compare room responses."),"muted"));
+    for(const v of data.sensor_cadence||[])parent.append(this.node("small",v.room+" · "+v.entity_id+" · "+v.distinct_reports+this.t(" raportări observate · interval median "," observed reports · median gap ")+fmt(v.median_observed_gap_min)+" min","muted"));
   }
 
   qualityAndAdaptiveDetails(parent,a,names) {

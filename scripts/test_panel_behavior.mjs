@@ -49,6 +49,10 @@ function runPanelTests(source) {
     new Map([["r","Living"]]));
   checks.push(equal(diagnosticTexts.some(v=>v.includes("Living")&&v.includes("3°C")),true,"quality diagnostic visible"));
   checks.push(equal(diagnosticTexts.some(v=>v.includes("Fără calcul de debit")),true,"adaptive advice is not quantitative"));
+  const responseTexts=[];
+  instance.thermalResponseDetails({append:v=>responseTexts.push(v.text)},
+    {sources:[],room_responses:[{room:"Living",regime:"observed_heating",median_rate_c_h:.15,windows:2,status:"collecting"}],sensor_cadence:[]});
+  checks.push(equal(responseTexts.some(v=>v.includes("Living")&&v.includes("0.15 °C/h")&&v.includes("Date în colectare")),true,"observed response is explicitly collecting"));
   return checks;
 }
 const source=readFileSync(new URL("../custom_components/irpat_efficiency/frontend/panel.js",import.meta.url),"utf8");

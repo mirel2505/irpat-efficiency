@@ -79,8 +79,11 @@ class IntelligenceMonitor:
         telemetry=read_telemetry(self.hass,topology)
         self.pending[str(int(stamp)//SLOT*SLOT)]={
             "rooms":dict(values),
+            "room_report_times":{rid:{r["entity_id"]:stamp-r["age_seconds"] for r in room.get("readings",[])
+                if r.get("status")=="reported" and isinstance(r.get("age_seconds"),(int,float)) and r["age_seconds"]>=0}
+                for rid,room in rooms.items()},
             "telemetry":{":".join(s[k] for k in ("group","owner_id","role")):
-                {k:s.get(k) for k in ("value","unit","status")} for s in telemetry},
+                {k:s.get(k) for k in ("value","unit","status","timestamp")} for s in telemetry},
             "modes":read_modes(self.hass,topology,stamp),
             "metrics":live_diagnostics(topology,telemetry,rooms,stamp)["sources"]}
         try:
