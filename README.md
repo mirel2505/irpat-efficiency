@@ -10,7 +10,7 @@
 
 Local, read-only thermal and energy analytics for Home Assistant.
 
-[![Release candidate 2](https://img.shields.io/badge/THERMELYVO-0.1.0--rc.2-8b5cf6?style=flat-square)](https://github.com/mirel2505/irpat-efficiency/releases)
+[![Final release 0.1.0](https://img.shields.io/badge/THERMELYVO-0.1.0-2563eb?style=flat-square)](https://github.com/mirel2505/irpat-efficiency/releases)
 [![Calculation tests](https://github.com/mirel2505/irpat-efficiency/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mirel2505/irpat-efficiency/actions/workflows/tests.yml)
 [![Browser validation](https://github.com/mirel2505/irpat-efficiency/actions/workflows/browser.yml/badge.svg?branch=main)](https://github.com/mirel2505/irpat-efficiency/actions/workflows/browser.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2563eb?style=flat-square)](LICENSE)
@@ -76,13 +76,26 @@ The bilingual panel includes five compact dashboard sections (Home, Circuits, En
 - **RC1:** Romanian-first panel, persistent hourly intelligence journal and period summaries, relative flow learning and 24-hour balance before supply-temperature review. No automatic equipment control.
 - **Beta 4:** sensor offsets, individual comfort tolerances, building details, per-area metrics, configurable condensation warnings, optional local notifications and a searchable help center. Heating advice checks six-hour persistence and weather comparability.
 
+### Adaptive thermal intelligence (RC2–RC5, included in 0.1.0)
+
+- **Data quality and learning:** adaptive review of distinct sensor reports, freshness and conflict diagnostics, weather-comparability explanations, hourly synchronized operating-state observations, and room-specific response/lag and daylight associations. Slow reporting does not relax strict power, defrost or isolation checks.
+- **Equipment references:** opt-in exact-model Hyundai 6 kW profile, low/high heating curves 1–8 and declared curve 9, optional local capacity-grid import, documented AHS/controller parameters and optional SHIMGE PWM1 reference. Exact Ariston GENUS ONE+ WI-FI 24 reference is for G20, not LPG. Manufacturer references are comparisons, not universal safety limits. Restricted capacity tables are not shipped.
+- **Building physics:** optional room geometry, screed, wall materials, insulation, floor finishes, glazing, ventilation and declared thermal properties; estimated layer heat capacities and envelope conductance; natural cooling observations, conditional 1R1C models and optional three-node air/slab/wall scenarios with declared inter-room exchange. Estimates are not certified heat-loss calculations or measured thermal inertia.
+- **Room and weather context:** optional slab/wall temperature, window contacts, humidity, internal/solar thermal gains, wind, ground temperature and irradiance. Archive selected hourly HA weather forecasts with issue timestamps.
+- **Predictive analysis:** conditional room predictions for 1, 3, 6, 12 and 24 hours, only after sufficient eligible chronological data and validation against persistence and trend. No extrapolation or invented historical forecasts. Predictions apply to unchanged configuration, not hypothetical control actions.
+- **Hydraulic learning:** reviewed manual flow distributions, explicit reasons for blocked estimates, relative room balance independent of absolute target, 24-hour relative balance within ±0.3°C before supply review, and conditional manual trials. Recent adjustments retain priority; historical flow shares are estimates, not live readings.
+- **Source diagnostics:** sustained target shortfall, requested/actual compressor frequency discrepancies, documented capacity comparisons, sampled binary defrost transitions and energy/recovery accounting when measurement boundaries are valid.
+- **Source optimization:** historical curve matching, matched measured comparisons of manually tested curves, near-steady room heat-demand observations and conditional thermal/economic hybrid crossing intervals. No automatic curve trials, switching, equipment writes or guaranteed optimum.
+
+Technical references: [RC2](docs/RC2_DEVELOPMENT.md) · [RC3](docs/RC3_DEVELOPMENT.md) · [RC4](docs/RC4_DEVELOPMENT.md) · [RC5](docs/RC5_DEVELOPMENT.md). All model outputs and recommendations remain advisory and conditional on sensor quality, correct configuration and eligible data.
+
 ## Installation
 
-> **RC2 — not a stable release.** Install on a test system first and make a current Home Assistant backup.
+> **Final version 0.1.0.** Install only after the [release is published](https://github.com/mirel2505/irpat-efficiency/releases). Make a current Home Assistant backup; real-installation validation remains limited.
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirel2505&repository=irpat-efficiency&category=integration)
 
-1. Add this repository as a custom **Integration** in HACS and select `0.1.0-rc.2` from the available pre-release versions (enable beta versions if needed).
+1. Add this repository as a custom **Integration** in HACS and select `0.1.0` from the published release versions.
 2. Restart Home Assistant if required.
 3. Go to **Settings → Devices & services → Add integration**, search for **THERMELYVO**, and add it.
 4. Open **THERMELYVO** in the sidebar and select **Set up home** to configure your rooms, circuits, heat sources and sensors.
@@ -95,15 +108,15 @@ The configuration shortcut is not an installer. [Detailed installation, upgrade 
 
 ## Project status
 
-Active development. [Release notes](CHANGELOG.md) · [Releases](https://github.com/mirel2505/irpat-efficiency/releases). Heating recommendations require adequate aligned history, comparable operating conditions and review by the user. The project does not certify hydraulic balance or guarantee savings. Cooling curve optimization is not currently supported. Beta 2 quantitative trials require independent reviewed evidence, fresh flow readings and user-verified limits. Alternate-source systems require separate source mode and flow sensors and confirmed isolation; simultaneous operation and multi-manifold quantitative trials remain unsupported. See [Beta 2 technical notes](docs/BETA2_DEVELOPMENT.md).
+Final planned release of the original THERMELYVO project; feature development is closed by the owner. Version 0.1.0 preserves the RC5 functionality and is published as the final non-prerelease only after all three CI suites pass on the exact commit. This distribution status is not a claim of field validation, certified hydraulic balance, guaranteed savings or complete original specification delivery. Live HAOS recovery, long-term resource performance and real-installation model validation have not been independently confirmed. [Release notes](CHANGELOG.md) · [Releases](https://github.com/mirel2505/irpat-efficiency/releases). Heating recommendations require adequate aligned history, comparable operating conditions and review by the user. The project does not certify hydraulic balance or guarantee savings. Cooling curve optimization is not currently supported. Beta 2 quantitative trials require independent reviewed evidence, fresh flow readings and user-verified limits. Alternate-source systems require separate source mode and flow sensors and confirmed isolation; simultaneous operation and multi-manifold quantitative trials remain unsupported. See [Beta 2 technical notes](docs/BETA2_DEVELOPMENT.md).
 
 [Implementation status](IMPLEMENTATION_STATUS.md) · [Algorithms](ALGORITHMS.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Test runs](https://github.com/mirel2505/irpat-efficiency/actions)
 
 ## Support
 
-Report a bug or suggest an improvement through [GitHub Issues](https://github.com/mirel2505/irpat-efficiency/issues). Include your Home Assistant version, THERMELYVO version and relevant anonymized screenshots or logs. Do not share access tokens, private URLs or personal information.
+Report an issue through [GitHub Issues](https://github.com/mirel2505/irpat-efficiency/issues). Include your Home Assistant version, THERMELYVO version and relevant anonymized screenshots or logs. Do not share access tokens, private URLs or personal information.
 
-If this project helps you, voluntary contributions support development and maintenance. No features are paywalled.
+If this project helps you, voluntary contributions recognize the work invested in the project. No features are paywalled.
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20development-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/rmirel2505o)
 
@@ -121,4 +134,4 @@ Beta 3 energy and interface changes, measurement limits and audit notes: [techni
 
 RC1 scope and limits: [technical notes](docs/RC1_DEVELOPMENT.md). Beta 4 background: [technical notes](docs/BETA4_DEVELOPMENT.md). Recorder viewing is not persistent import; configuration restore is restricted to compatible settings of the same installation. A full HA backup is required for structural recovery.
 
-RC2 candidate: [adaptive review and quality screening limits](docs/RC2_DEVELOPMENT.md). Release only after approval and exact-main CI.
+RC2 candidate: [adaptive review and quality screening limits](docs/RC2_DEVELOPMENT.md). Historical candidate; final release is gated by exact-main CI.

@@ -1,5 +1,11 @@
 # Implementation status and release gates
 
+## Final release 0.1.0 (2026-12-08)
+
+Final planned release of the original THERMELYVO project; feature development is closed by the owner. Version 0.1.0 preserves the RC5 functionality and is published as the final non-prerelease only after all three CI suites pass on the exact commit. This distribution status is not a claim of field validation, certified hydraulic balance, guaranteed savings or complete original specification delivery. Live HAOS recovery, long-term resource performance and real-installation model validation have not been independently confirmed.
+
+The final release retains RC5 code and existing storage identity. See [RC3](docs/RC3_DEVELOPMENT.md), [RC4](docs/RC4_DEVELOPMENT.md), [RC5](docs/RC5_DEVELOPMENT.md) and the [feature overview](README.md). Historical entries below describe their original development stages, not outstanding work promised for this closed project.
+
 2026-11-27. This document describes the implemented development build, not a certified installation or a complete implementation of SPECIFICATION.md. The earlier percentages in ROADMAP.md are subjective estimates for the initial usable build, not measured percentages of the full specification or test completion.
 
 ## RC2 candidate (2026-12-04)
