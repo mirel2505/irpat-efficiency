@@ -5,7 +5,7 @@ No physical control, causal attribution, extrapolation or manufacturer defaults.
 from collections import Counter
 from math import isfinite
 from statistics import median, mean
-from .equipment_reference import heating_flow_review, declared_curve_reference
+from .equipment_reference import heating_flow_review, controller_context
 
 HOUR=3600
 SLOT=300
@@ -103,6 +103,11 @@ def observed_hour(topology,rows,start,*,changed=False):
             ts=request.get("timestamp")
             if request.get("status")=="reported" and finite(ts) and 0<=at-ts<=900 and type(request.get("value")) is bool:
                 aux["requested" if request["value"] else "not_requested"]+=1
+        outdoor=[rows.get(str(stamp),{}).get("rooms",{}).get("__outdoor__") for stamp in slots]
+        outdoor=[v for v in outdoor if finite(v)]
+        context=controller_context(source,mean(outdoor) if len(outdoor)>=11 else None)
+        if context is not None:
+            result["sources"][sid]["controller_context"]=context
         result["sources"][sid]["controller_observations"]={
             "heating":{k:{"count":len(v),"mean":mean(v),"min":min(v),"max":max(v)} for k,v in comparisons.items() if v},
             "auxiliary_request_samples":dict(aux),
@@ -137,9 +142,9 @@ def observed_hour(topology,rows,start,*,changed=False):
         if len(active)==1 and set(active+off)==set(relevant):
             sid=active[0]
             r.update(status="observed_heating",source_id=sid,hydraulics={k:mean(v[k] for v in matched[sid]) for k in matched[sid][0]})
-            curve=declared_curve_reference(sources[sid],mean(v for v in outdoor if finite(v)))
-            if curve is not None:
-                r["illustrative_curve9_c"]=curve
+            context=controller_context(sources[sid],mean(v for v in outdoor if finite(v)))
+            if context is not None:
+                r["controller_context"]=context
         elif not active and set(off)==set(relevant):
             r.update(status="observed_off",source_id=None)
         else:
@@ -170,6 +175,8 @@ def response_summary(reports):
             entry=sources.setdefault((epoch,sid),{"name":v["name"],"regimes":Counter(),"matched_heating_slots":0})
             entry["regimes"].update(v["regimes"])
             entry["matched_heating_slots"]+=v["matched_heating_slots"]
+            if v.get("controller_context") is not None:
+                entry["latest_controller_context"]=v["controller_context"]
             control=v.get("controller_observations",{})
             observed=entry.setdefault("controller_observations",{"heating":{},"auxiliary_request_samples":Counter()})
             observed["auxiliary_request_samples"].update(control.get("auxiliary_request_samples",{}))

@@ -37,3 +37,27 @@ class EquipmentTests(unittest.TestCase):
         s=configure_equipment(t,"s",None)["sources"][0]
         self.assertIsNone(reference(s))
         self.assertNotIn("controller_reference",s)
+
+
+    def test_factory_curves_all_integer_rows(self):
+        from custom_components.irpat_efficiency.weather_reference import factory_curve,LOW,HIGH
+        self.assertEqual(len(LOW),41)
+        self.assertEqual(len(HIGH),41)
+        self.assertEqual(factory_curve("low",1,-5),36)
+        self.assertEqual(factory_curve("low",8,20),24)
+        self.assertEqual(factory_curve("high",1,-20),55)
+        self.assertEqual(factory_curve("high",8,0),37)
+        self.assertEqual(factory_curve("high",8,20),35)
+        self.assertEqual(factory_curve("low",1,-3.5),35.5)
+        self.assertIsNone(factory_curve("low",1,-25))
+        self.assertIsNone(factory_curve("low",True,0))
+
+    def test_controller_context_is_declared_not_live(self):
+        from custom_components.irpat_efficiency.equipment_reference import controller_context
+        s=self.selected({"declared_curve":1,"curve_regime":1,"emitter_type":2,"T4HMIN":-5,"T4_AHS_ON":-5})
+        v=controller_context(s,-7)
+        self.assertEqual(v["illustrative_curve_c"],53)
+        self.assertIn("floor_heating_high_curve_declared",v["findings"])
+        self.assertIn("below_declared_heating_threshold",v["findings"])
+        self.assertIn("within_declared_ahs_outdoor_condition",v["findings"])
+        self.assertTrue(v["advisory_only"])

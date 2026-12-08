@@ -1437,6 +1437,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     for(const x of v.nominal_heating||[])d.append(this.node("p","A"+x.outdoor_c+"/W"+x.supply_c+" · "+x.thermal_kw+" kW / "+x.electric_kw+" kW · COP "+x.cop+" · ΔT "+(x.supply_c-x.return_c)+" °C"));
     d.append(this.node("p",this.t("Interval de debit publicat: ","Published flow range: ")+v.published_flow_range_m3h.join("–")+" m³/h · Hmax "+v.pump_max_head_m+" m"));
     d.append(this.node("small",this.t("Puncte nominale, nu limite simultane și nu ținte de funcționare. COP real depinde de condiții, putere și agent termic.","Rated points, not simultaneous limits or operating targets. Actual COP depends on conditions, load and fluid."),"muted"));
+    const curveLink=this.node("a",this.t("Tabele curbe meteo 1–8","Weather curve tables 1–8"));curveLink.href=v.curve_table_source;curveLink.target="_blank";curveLink.rel="noopener noreferrer";d.append(curveLink);
     const values=Object.entries(v.controller_reference||{});
     if(values.length)d.append(this.node("p",this.t("Setări declarate manual (nu citire din echipament): ","Manually declared settings (not device readback): ")+values.map(([k,n])=>k+"="+n).join(" · ")));
     if(v.ahs_thresholds_differ)d.append(this.node("p",this.t("T4HMIN și T4_AHS_ON diferă. Verifică dacă acesta este regimul hibrid intenționat; pragurile nu dovedesc pornirea centralei.","T4HMIN and T4_AHS_ON differ. Review intended hybrid strategy; thresholds do not prove boiler activation."),"muted"));
@@ -1452,6 +1453,12 @@ class IrpatEfficiencyPanel extends HTMLElement {
     const modes={heating:this.t("Încălzire","Heating"),heating_defrost_unverified:this.t("Încălzire, degivrare neconfirmată","Heating, defrost unverified"),off:this.t("Oprit","Off"),defrost:this.t("Degivrare","Defrost"),cooling:this.t("Răcire","Cooling"),dhw:this.t("Apă caldă","DHW"),standby:this.t("Așteptare","Standby"),unknown:this.t("Necunoscut","Unknown")};
     for(const s of data.sources||[]){
       parent.append(this.node("p",s.name+" · "+Object.entries(s.regimes||{}).map(([m,n])=>(modes[m]||m)+": "+n).join(" · ")+" · "+this.t("eșantioane hidraulice sincronizate ","aligned hydraulic samples ")+s.matched_heating_slots));
+      const ctx=s.latest_controller_context;
+      if(ctx){
+        if(Number.isFinite(ctx.illustrative_curve_c))parent.append(this.node("small",this.t("Curba declarată ","Declared curve ")+ctx.declared_curve+" · "+fmt(ctx.illustrative_curve_c)+" °C · "+this.t("referință ilustrativă, nu țintă citită","illustrative reference, not target readback"),"muted"));
+        const flags={floor_heating_high_curve_declared:this.t("IPAT cu regim de curbă înalt declarat: verifică setarea","Floor heating with high curve declared: review setting"),review_temperature_control_mode:this.t("Verifică regimul apă/aer/termostat declarat","Review declared water/room/thermostat mode"),below_declared_heating_threshold:this.t("Exterior sub pragul inferior declarat de încălzire","Outdoor below declared heating threshold"),above_declared_heating_threshold:this.t("Exterior peste pragul superior declarat de încălzire","Outdoor above declared heating threshold"),within_declared_ahs_outdoor_condition:this.t("Condiție exterioară AHS îndeplinită; pornirea nu este confirmată","AHS outdoor condition met; operation not confirmed")};
+        for(const f of ctx.findings||[])parent.append(this.node("small",flags[f]||f,"muted"));
+      }
       const c=s.controller_observations;
       const controlLabels={target_supply_gap_c:[this.t("Țintă tur − tur real","Supply target − actual"),"°C"],frequency_gap_hz:[this.t("Frecvență cerută − reală","Requested − actual frequency"),"Hz"],pump_pwm_pct:[this.t("Semnal PWM raportat","Reported PWM signal"),"%"]};
       for(const [k,m] of Object.entries(c?.heating||{})){const label=controlLabels[k];if(label)parent.append(this.node("small",label[0]+" · "+fmt(m.mean)+" "+label[1]+" · "+m.count+this.t(" eșantioane"," samples"),"muted"));}
@@ -2021,6 +2028,18 @@ class IrpatEfficiencyPanel extends HTMLElement {
           form.form.append(this.node("small",this.t("Selectează doar modelul exact de pe etichetă. Parametrii sunt opționali, copiați manual din controler; nu sunt comenzi. Schimbarea pornește o nouă perioadă de analiză.","Select the exact nameplate model. Optional parameters are manually copied from the controller, not commands. Changes start a new analysis epoch."),"muted"));
           for(const [k,ro,en] of [["T4HMIN","Prag inferior încălzire (°C)","Heating lower threshold (°C)"],["T4_AHS_ON","Prag exterior AHS (°C)","AHS outdoor threshold (°C)"],["T1SETH1","Curba 9 · tur la rece (°C)","Curve 9 · cold supply (°C)"],["T1SETH2","Curba 9 · tur la cald (°C)","Curve 9 · warm supply (°C)"],["T4H1","Curba 9 · exterior rece (°C)","Curve 9 · cold outdoor (°C)"],["T4H2","Curba 9 · exterior cald (°C)","Curve 9 · warm outdoor (°C)"],["dT1SH","Histerezis tur (°C)","Supply hysteresis (°C)"],["t_INTERVAL_H","Pauză compresor (min)","Compressor pause (min)"],["t_DELAY_PUMP","Postcirculație (min)","Pump overrun (min)"],["dT1_AHS_ON","Diferență tur AHS (°C)","AHS supply difference (°C)"],["t_AHS_DELAY","Întârziere AHS (min)","AHS delay (min)"]]){
             fields[k]=this.setupField(form.form,k+" · "+this.t(ro,en),"number",source.controller_reference?.[k]??"");fields[k].step="any";
+          }
+          for(const [k,ro,en] of [["T4HMAX","Prag superior încălzire (°C)","Heating upper threshold (°C)"],["t_T4_FRESH_H","Actualizare meteo (ore)","Weather refresh (hours)"],["dTSH","Histerezis aer (°C)","Room hysteresis (°C)"]]){
+            fields[k]=this.setupField(form.form,k+" · "+this.t(ro,en),"number",source.controller_reference?.[k]??"");fields[k].step="any";
+          }
+          for(const [k,ro,en,opts] of [
+            ["declared_curve","Curba de încălzire declarată","Declared heating curve",Array.from({length:9},(_,i)=>[String(i+1),String(i+1)])],
+            ["curve_regime","Regim curbă","Curve regime",[["0",this.t("Joasă","Low")],["1",this.t("Înaltă","High")]]],
+            ["emitter_type","Terminale zona 1","Zone 1 emitters",[["0","VCV"],["1",this.t("Calorifere","Radiators")],["2","IPAT"]]],
+            ["water_control","Control temperatură apă","Water temperature control",[["0",this.t("Nu","No")],["1",this.t("Da","Yes")]]],
+            ["room_control","Control temperatură cameră","Room temperature control",[["0",this.t("Nu","No")],["1",this.t("Da","Yes")]]],
+            ["external_thermostat","Mod termostat extern","External thermostat mode",[["0",this.t("Nu","No")],["1",this.t("Comutare mod","Mode switch")],["2","ON/OFF Z1"],["3","ON/OFF Z1+Z2"]]]]){
+            fields[k]=this.setupField(form.form,k+" · "+this.t(ro,en),"select",String(source.controller_reference?.[k]??""),[["",this.t("Necunoscut","Unknown")],...opts]);
           }
           form.finish();row.append(ref);
         }

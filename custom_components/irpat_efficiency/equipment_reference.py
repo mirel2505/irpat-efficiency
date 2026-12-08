@@ -1,6 +1,7 @@
 """Opt-in model-specific documented references. No device writes or safety limits."""
 from copy import deepcopy
 from math import isfinite
+from .weather_reference import factory_curve
 
 PROFILE_ID="hyundai_r32_mono_6_be30"
 CATALOG={
@@ -29,6 +30,9 @@ FIELDS={
     "T1SETH1":(5,90),"T1SETH2":(5,90),"T4H1":(-60,45),"T4H2":(-60,45),
     "dT1SH":(0,30),"t_INTERVAL_H":(0,1440),"t_DELAY_PUMP":(0,1440),
     "dT1_AHS_ON":(0,30),"t_AHS_DELAY":(0,1440),
+    "T4HMAX":(-60,45),"t_T4_FRESH_H":(0,24),"dTSH":(0,30),
+    "emitter_type":(0,2),"water_control":(0,1),"room_control":(0,1),
+    "external_thermostat":(0,3),"declared_curve":(1,9),"curve_regime":(0,1),
 }
 
 def finite(v):
@@ -47,6 +51,8 @@ def configure_equipment(topology,source_id,profile,settings=None):
         raise ValueError("invalid_equipment_profile")
     if any(not finite(v) or not FIELDS[k][0]<=v<=FIELDS[k][1] for k,v in settings.items()):
         raise ValueError("invalid_equipment_profile")
+    if any(k in settings and type(settings[k]) is not int for k in ("emitter_type","water_control","room_control","external_thermostat","declared_curve","curve_regime")):
+        raise ValueError("invalid_equipment_profile")
     if all(k in settings for k in ("T4H1","T4H2")) and settings["T4H1"]>=settings["T4H2"]:
         raise ValueError("invalid_curve_reference")
     if all(k in settings for k in ("T1SETH1","T1SETH2")) and settings["T1SETH1"]<settings["T1SETH2"]:
@@ -63,6 +69,8 @@ def reference(source):
     data["controller_reference"]={k:v for k,v in settings.items() if k in FIELDS and finite(v)}
     a,b=(data["controller_reference"].get(k) for k in ("T4HMIN","T4_AHS_ON"))
     data["ahs_thresholds_differ"]=finite(a) and finite(b) and abs(a-b)>1e-9
+    data["curve_table_source"]="https://www.sibotherm.com/curbe-adaptare-meteo-incalzire-pompa-de-caldura-hyundai-r32/"
+    data["curve_table_range_c"]=[-20,20]
     return data
 
 def heating_flow_review(source,flows):
@@ -88,3 +96,36 @@ def declared_curve_reference(source,outdoor_c):
         return None
     fraction=max(0,min(1,(outdoor_c-s["T4H1"])/(s["T4H2"]-s["T4H1"])))
     return s["T1SETH1"]+fraction*(s["T1SETH2"]-s["T1SETH1"])
+
+
+def selected_curve_reference(source,outdoor_c):
+    ref=reference(source)
+    if not ref:
+        return None
+    s=ref["controller_reference"]
+    n=s.get("declared_curve")
+    if n==9:
+        return declared_curve_reference(source,outdoor_c)
+    regime={0:"low",1:"high"}.get(s.get("curve_regime"))
+    return factory_curve(regime,n,outdoor_c)
+
+def controller_context(source,outdoor_c):
+    """Documented configuration checks, not a reconstruction of live firmware."""
+    ref=reference(source)
+    if not ref:
+        return None
+    s=ref["controller_reference"]
+    findings=[]
+    if s.get("emitter_type")==2 and s.get("curve_regime")==1:
+        findings.append("floor_heating_high_curve_declared")
+    if s.get("water_control")==0 or s.get("room_control")==1 or s.get("external_thermostat",0)>0:
+        findings.append("review_temperature_control_mode")
+    if finite(outdoor_c):
+        if finite(s.get("T4HMIN")) and outdoor_c<s["T4HMIN"]:
+            findings.append("below_declared_heating_threshold")
+        if finite(s.get("T4HMAX")) and outdoor_c>s["T4HMAX"]:
+            findings.append("above_declared_heating_threshold")
+        if finite(s.get("T4_AHS_ON")) and outdoor_c<=s["T4_AHS_ON"]:
+            findings.append("within_declared_ahs_outdoor_condition")
+    return {"findings":findings,"illustrative_curve_c":selected_curve_reference(source,outdoor_c),
+            "declared_curve":s.get("declared_curve"),"advisory_only":True}
