@@ -21,7 +21,7 @@ def sample(row,sid,role):
 def value(row,sid,role,stamp,unit):
     v=sample(row,sid,role)
     t=v.get("timestamp")
-    return v.get("value") if v.get("status")=="reported" and v.get("unit")==unit and finite(t) and 0<=stamp-t<=900 else None
+    return v.get("value") if v.get("status")=="reported" and v.get("unit")==unit and finite(t) and finite(stamp) and 0<=stamp-t<=900 else None
 
 def regime(row,source,bindings,stamp):
     sid=source["id"]
@@ -53,6 +53,11 @@ def matched_hydraulic(row,sid,stamp):
         return None
     return {"supply_c":supply,"return_c":ret,"delta_t_c":supply-ret,"flow_m3h":flow}
 
+def capture_time(row,slot):
+    """Use actual capture time in the slot; old rows cannot prove freshness."""
+    at=row.get("captured_at")
+    return at if finite(at) and slot<=at<slot+SLOT else None
+
 def observed_hour(topology,rows,start,*,changed=False):
     """Use only actually observed slot snapshots, not hourly marginal averages."""
     slots=list(range(start,start+HOUR,SLOT))
@@ -62,10 +67,11 @@ def observed_hour(topology,rows,start,*,changed=False):
     matched={sid:[] for sid in sources}
     for t in slots:
         row=rows.get(str(t),{})
+        at=capture_time(row,t)
         for sid,source in sources.items():
-            state=regime(row,source,roles[sid],t)
+            state=regime(row,source,roles[sid],at) if at is not None else "unknown"
             regimes[sid][state]+=1
-            hydraulic=matched_hydraulic(row,sid,t) if state=="heating" else None
+            hydraulic=matched_hydraulic(row,sid,at) if state=="heating" else None
             if hydraulic:
                 matched[sid].append(hydraulic)
     result={"version":1,"sources":{sid:{"name":s.get("name",sid),"regimes":dict(regimes[sid]),
@@ -80,7 +86,9 @@ def observed_hour(topology,rows,start,*,changed=False):
         relevant=[sid for sid,s in sources.items() if zones & set(s.get("zone_ids",[]))]
         readings={}
         for sensor in sorted(set(sensors)):
-            timestamps=sorted({v for t in slots if finite(v:=rows.get(str(t),{}).get("room_report_times",{}).get(rid,{}).get(sensor)) and v<=t+SLOT and v>=t-7200})
+            timestamps=sorted({v for t in slots if (at:=capture_time(rows.get(str(t),{}),t)) is not None
+                               and finite(v:=rows.get(str(t),{}).get("room_report_times",{}).get(rid,{}).get(sensor))
+                               and 0<=at-v<=7200})
             readings[sensor]={"reports":timestamps}
         temps=[rows.get(str(t),{}).get("rooms",{}).get(rid) for t in slots]
         outdoor=[rows.get(str(t),{}).get("rooms",{}).get("__outdoor__") for t in slots]
@@ -93,7 +101,7 @@ def observed_hour(topology,rows,start,*,changed=False):
         if any(not s.get("zone_ids") for s in sources.values()):
             continue
         active=[sid for sid in relevant if regimes[sid]["heating"]==EXPECTED and len(matched[sid])==EXPECTED]
-        off=[sid for sid in relevant if regimes[sid]["off"]==EXPECTED and all(value(rows.get(str(t),{}),sid,"flow",t,"m³/h")==0 for t in slots)]
+        off=[sid for sid in relevant if regimes[sid]["off"]==EXPECTED and all(value(rows.get(str(t),{}),sid,"flow",capture_time(rows.get(str(t),{}),t),"m³/h")==0 for t in slots)]
         if len(active)==1 and set(active+off)==set(relevant):
             sid=active[0]
             r.update(status="observed_heating",source_id=sid,hydraulics={k:mean(v[k] for v in matched[sid]) for k in matched[sid][0]})

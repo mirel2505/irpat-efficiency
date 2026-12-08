@@ -10,7 +10,7 @@ class ResponseTests(unittest.TestCase):
     def rows(self,start=0,temp=21,mode="heating"):
         rows={}
         for stamp in range(start,start+3600,300):
-            rows[str(stamp)]={"rooms":{"r":temp,"__outdoor__":0},
+            rows[str(stamp)]={"captured_at":stamp,"rooms":{"r":temp,"__outdoor__":0},
                 "room_report_times":{"r":{"sensor.room":start}},
                 "modes":{"s":{"status":"reported","mode":mode}},
                 "telemetry":{"sources:s:"+k:{"status":"reported","timestamp":stamp,"unit":u,"value":v}
@@ -59,3 +59,23 @@ class ResponseTests(unittest.TestCase):
         self.assertEqual(response_summary(rows)["room_responses"],[])
     def test_legacy_report_does_not_create_evidence(self):
         self.assertEqual(response_summary([{"start":0,"epoch":"a"}])["room_responses"],[])
+
+
+    def test_capture_time_not_rounded_slot(self):
+        rows=self.rows()
+        for stamp,row in rows.items():
+            row["captured_at"]=int(stamp)+15
+            for reading in row["telemetry"].values():
+                reading["timestamp"]=int(stamp)+10
+        self.assertEqual(observed_hour(self.t,rows,0)["rooms"]["r"]["status"],"observed_heating")
+        rows["600"]["captured_at"]=900
+        self.assertEqual(observed_hour(self.t,rows,0)["rooms"]["r"]["status"],"insufficient_evidence")
+
+    def test_repeated_exact_report_timestamp_not_counted_twice(self):
+        first=self.report(0,21)
+        rows=self.rows(3600)
+        for row in rows.values(): row["room_report_times"]["r"]["sensor.room"]=0
+        second={"start":3600,"epoch":"a","thermal_observation":observed_hour(self.t,rows,3600)}
+        result=response_summary([first,second])
+        self.assertEqual(result["sensor_cadence"][0]["distinct_reports"],1)
+        self.assertEqual(result["room_responses"],[])

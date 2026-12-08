@@ -1,5 +1,7 @@
 """Local hourly journal, collected without opening the panel."""
 from copy import deepcopy
+from homeassistant.util import dt as dt_util
+from datetime import datetime
 from homeassistant.helpers.storage import Store
 from .storage_identity import storage_key
 from .const import DOMAIN
@@ -77,14 +79,27 @@ class IntelligenceMonitor:
             self.topology=deepcopy(topology)
             self.pending={}
         telemetry=read_telemetry(self.hass,topology)
+        modes=read_modes(self.hass,topology,dt_util.utcnow().timestamp())
+        captured_at=dt_util.utcnow().timestamp()
+        report_times={}
+        for rid,room in rooms.items():
+            report_times[rid]={}
+            for r in room.get("readings",[]):
+                if r.get("status")!="reported" or not r.get("reported_at"):
+                    continue
+                try:
+                    reported=datetime.fromisoformat(r["reported_at"])
+                    if reported.utcoffset() is not None and 0<=captured_at-reported.timestamp()<=7200:
+                        report_times[rid][r["entity_id"]]=reported.timestamp()
+                except (TypeError,ValueError,OverflowError):
+                    continue
         self.pending[str(int(stamp)//SLOT*SLOT)]={
             "rooms":dict(values),
-            "room_report_times":{rid:{r["entity_id"]:stamp-r["age_seconds"] for r in room.get("readings",[])
-                if r.get("status")=="reported" and isinstance(r.get("age_seconds"),(int,float)) and r["age_seconds"]>=0}
-                for rid,room in rooms.items()},
+            "captured_at":captured_at,
+            "room_report_times":report_times,
             "telemetry":{":".join(s[k] for k in ("group","owner_id","role")):
                 {k:s.get(k) for k in ("value","unit","status","timestamp")} for s in telemetry},
-            "modes":read_modes(self.hass,topology,stamp),
+            "modes":modes,
             "metrics":live_diagnostics(topology,telemetry,rooms,stamp)["sources"]}
         try:
             await self.pending_store.async_save({"start":self.start,"samples":self.pending,
