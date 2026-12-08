@@ -113,8 +113,10 @@ class IntelligenceMonitor:
             "room_report_times":report_times,
             "telemetry":{":".join(s[k] for k in ("group","owner_id","role")):
                 {k:s.get(k) for k in ("value","unit","status","timestamp")} for s in telemetry},
-            "slow_telemetry":{":".join(s[k] for k in ("group","owner_id","role")):
+            "slow_telemetry":{**{":".join(s[k] for k in ("group","owner_id","role")):
                 {k:s.get(k) for k in ("entity_id","value","unit","status","timestamp")} for s in slow_telemetry if s["role"] in NUMERIC_ROLES},
+                **{f"rooms:{rid}:temperature:{r[\"entity_id\"]}":{"entity_id":r["entity_id"],"value":r.get("temperature_c"),"unit":"°C","status":"reported","timestamp":report_times[rid][r["entity_id"]]}
+                    for rid,room in rooms.items() for r in room.get("readings",[]) if r["entity_id"] in report_times[rid]}},
             "modes":modes,
             "metrics":live_diagnostics(topology,telemetry,rooms,stamp)["sources"]}
         # Explicitly selected weather entity only. Read-only forecast action, once/hour.

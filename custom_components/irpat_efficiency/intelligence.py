@@ -10,6 +10,7 @@ from .room_model import analyze as analyze_room_model
 from .room_physics import hourly_context, summarize as summarize_physics
 from .adaptive_evidence import hourly_reports, flow_distribution, summarize as summarize_adaptive
 from .advanced_context import hourly_context as context_hour, summarize as summarize_context
+from .forecast_model import analyze as analyze_forecast
 
 HOUR=3600
 SLOT=300
@@ -110,7 +111,7 @@ def make_report(topology,epoch,start,samples,journal,advice,*,configuration_chan
             "adaptive_reports":hourly_reports(samples,start) if not configuration_changed else {},
             "advanced_context":context_hour(samples,start) if not configuration_changed else {},
             "weather_forecast":forecast,
-            "adaptive_distribution":flow_distribution(topology,journal,observation,start) if not configuration_changed else {},
+            "adaptive_distribution":flow_distribution(topology,journal,observation,start,epoch) if not configuration_changed else {},
             "room_physics":hourly_context(topology,observation,hydraulics,start) if not configuration_changed else {},
             "configuration_changed":configuration_changed,"rooms":rooms,
             "outdoor":stats([x["rooms"].get("__outdoor__") for x in rows]),
@@ -199,7 +200,8 @@ def summary(reports,now):
                      "room_model":analyze_room_model(rows,now),
                      "room_physics":summarize_physics(rows,now),
                      "adaptive_evidence":summarize_adaptive(rows),
-                     "advanced_context":summarize_context(rows)}
+                     "advanced_context":summarize_context(rows),
+                     "weather_predictions":analyze_forecast(rows,now) if key in ("30d","all") else []}
     return result
 
 

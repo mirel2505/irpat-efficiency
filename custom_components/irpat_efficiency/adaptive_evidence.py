@@ -49,11 +49,17 @@ def hourly_reports(samples,start):
             r["points"][str(ts)]=v["value"]
     return records
 
-def flow_distribution(topology,journal,observation,start):
+def flow_distribution(topology,journal,observation,start,epoch=None):
     """Estimate current shares from stable manual history, never from future readings.
     Range is observed share spread, not a statistical confidence interval.
     """
     result={}
+    try:
+        since=float(epoch.rsplit(":",1)[1]) if isinstance(epoch,str) and ":" in epoch else start-30*DAY
+    except (ValueError,TypeError):
+        return result
+    if not finite(since) or since>start:
+        return result
     for source in topology.get("sources",[]):
         sid=source["id"]
         zones=set(source.get("zone_ids",[]))
@@ -72,7 +78,7 @@ def flow_distribution(topology,journal,observation,start):
         current=src.get("hydraulics",{}).get("flow_m3h",{}).get("mean")
         if not finite(current) or current<=0:
             continue
-        rows=sorted((timestamp(r),i,r) for i,r in enumerate(journal) if r.get("manifold_id") in mids and timestamp(r) is not None and start-30*DAY<=timestamp(r)<start+HOUR)
+        rows=sorted((timestamp(r),i,r) for i,r in enumerate(journal) if r.get("manifold_id") in mids and timestamp(r) is not None and max(start-30*DAY,since)<=timestamp(r)<start+HOUR)
         # Last adjustment, partial reading, or before snapshot invalidates earlier evidence.
         if any(t>=start for t,_,r in rows):
             continue

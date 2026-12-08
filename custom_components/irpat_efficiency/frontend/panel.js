@@ -1406,6 +1406,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       this.roomPhysicsDetails(body,s.room_physics);
       this.adaptiveEvidenceDetails(body,s.adaptive_evidence);
       this.contextEvidenceDetails(body,s.advanced_context);
+      this.weatherPredictionDetails(body,s.weather_predictions);
       body.append(this.node("h3",this.t("Evaluarea și învățarea reglajelor","Adjustment evaluation and learning")));
       for(const e of s.adjustment_effects||[])body.append(this.node("p",(e.room||e.zone)+" · "+({improved:this.t("Echilibru îmbunătățit","Improved balance"),worsened:this.t("Echilibru agravat","Worsened balance"),overshot:this.t("Reglaj excesiv","Overshot"),inconclusive:this.t("Neconcludent","Inconclusive")}[e.outcome]||this.t("Necunoscut","Unknown"))+" · "+(e.saved_review?this.t("Evaluare salvată","Saved review"):this.t("Necesită confirmare","Needs confirmation"))));
       body.append(this.node("h3",this.t("Recomandări distincte","Distinct recommendations")));
@@ -1457,6 +1458,21 @@ class IrpatEfficiencyPanel extends HTMLElement {
     if(v.ahs_thresholds_differ)d.append(this.node("p",this.t("T4HMIN și T4_AHS_ON diferă. Verifică dacă acesta este regimul hibrid intenționat; pragurile nu dovedesc pornirea centralei.","T4HMIN and T4_AHS_ON differ. Review intended hybrid strategy; thresholds do not prove boiler activation."),"muted"));
     for(const s of v.sources||[]){const link=this.node("a",s.title);link.href=s.url;link.target="_blank";link.rel="noopener noreferrer";d.append(link);}
     parent.append(d);
+  }
+
+  weatherPredictionDetails(parent,data) {
+    if(!data?.length)return;
+    const box=this.node("details",undefined,"journal-record");
+    box.append(this.node("summary",this.t("Predicții meteo condiționate · 1/3/6/12/24 h","Conditional weather forecasts · 1/3/6/12/24 h")));
+    const labels={collecting:this.t("Colectare date","Collecting data"),out_of_domain:this.t("În afara domeniului","Outside domain"),not_validated:this.t("Nevalidat","Not validated"),holdout_passed:this.t("Test temporal trecut","Temporal test passed")};
+    const fmt=v=>Number.isFinite(v)?v.toFixed(2):"—";
+    for(const v of data){
+      box.append(this.node("p",v.room+" · "+v.horizon_h+" h · "+(labels[v.status]||v.status)+" · n="+v.eligible_examples));
+      if(v.test)box.append(this.node("small","MAE "+fmt(v.test.mae_c)+" °C · "+this.t("persistență/tendință ","persistence/trend ")+fmt(v.test.persistence_mae_c)+"/"+fmt(v.test.trend_mae_c)+" °C","muted"));
+      if(Number.isFinite(v.conditional_temperature_c))box.append(this.node("p",fmt(v.conditional_temperature_c)+" °C · "+new Date(v.target_hour_start*1000).toLocaleString()));
+    }
+    box.append(this.node("small",this.t("Predicția privește media orară sub comportamentul istoric, nu efectul unor reglaje viitoare. Necesită prognoze arhivate, date noi și validare independentă; vizibilă în sintezele 30 zile / tot istoricul.","Predicts hourly mean under historical behavior, not the effect of future adjustments. Requires archived forecasts and independent validation; shown in 30-day/all summaries."),"muted"));
+    parent.append(box);
   }
 
   contextEvidenceDetails(parent,data) {
