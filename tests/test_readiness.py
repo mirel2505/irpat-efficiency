@@ -13,3 +13,33 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(checks["hybrid_isolation"]["status"],"review")
         self.assertEqual(checks["hourly_forecast"]["status"],"review")
         self.assertFalse(q["field_validation"])
+
+
+from custom_components.irpat_efficiency.summary_cache import SummaryCache
+import asyncio
+
+class CacheTests(unittest.IsolatedAsyncioTestCase):
+    async def test_same_hour_and_reports_coalesced(self):
+        cache=SummaryCache();calls=[]
+        async def run(fn,rows,now):
+            calls.append(now)
+            await asyncio.sleep(0)
+            return fn(rows,now)
+        def fn(rows,now):return len(rows)
+        rows=[{"start":0}]
+        self.assertEqual(await asyncio.gather(cache.get(rows,3600,run,fn),cache.get(list(rows),3610,run,fn)),[1,1])
+        self.assertEqual(len(calls),1)
+        self.assertEqual(await cache.get(rows+[{"start":3600}],3615,run,fn),2)
+        self.assertEqual(len(calls),2)
+        await cache.get(rows+[{"start":3600}],7200,run,fn)
+        self.assertEqual(len(calls),3)
+    async def test_failure_does_not_cache(self):
+        cache=SummaryCache();calls=[]
+        async def run(fn,rows,now):
+            calls.append(now)
+            if len(calls)==1:raise RuntimeError("test")
+            return fn(rows,now)
+        rows=[{}]
+        with self.assertRaises(RuntimeError):await cache.get(rows,3600,run,lambda r,n:1)
+        self.assertEqual(await cache.get(rows,3600,run,lambda r,n:1),1)
+        self.assertEqual(len(calls),2)

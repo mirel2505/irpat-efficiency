@@ -33,7 +33,6 @@ from .adjustment_memory import DECISIONS
 from .flow_trial import trial_candidate
 from .hybrid_evidence import read_modes
 from .data_export import CSV_SECTIONS, capture as capture_export, serialize as serialize_export
-from .intelligence import summary as intelligence_summary
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -782,7 +781,7 @@ async def ws_intelligence(hass, connection, msg):
     now=dt_util.utcnow().timestamp()
     data,rows=monitor.overview_snapshot(now,msg["offset"],
         topology=entry.options.get("topology",empty_topology()),journal=journal.entries)
-    data["summary"]=await hass.async_add_executor_job(intelligence_summary,rows,now)
+    data["summary"]=await monitor.async_summary(rows,now)
     if runtime.get("intelligence_monitors",{}).get(msg["entry_id"]) is not monitor or msg["entry_id"] not in runtime.get("active_entries",set()):
         connection.send_error(msg["id"],"invalid_reference","Installation changed during analysis")
         return

@@ -13,6 +13,7 @@ from .live_diagnostics import live_diagnostics
 from .adaptive_evidence import NUMERIC_ROLES
 from .advanced_context import read_context, forecast_points
 from .readiness import supports_hourly
+from .summary_cache import SummaryCache
 
 class IntelligenceMonitor:
     def __init__(self,hass,entry):
@@ -30,6 +31,7 @@ class IntelligenceMonitor:
         self.closed=False
         self.forecast_hour=None
         self.forecast_cache=None
+        self.summary_cache=SummaryCache()
 
     async def async_load(self):
         stored=await self.store.async_load()
@@ -157,6 +159,9 @@ class IntelligenceMonitor:
                 "retention_days":90,
                 "save_failed":self.save_failed,"partial_hour_saved":self.start is not None and not self.save_failed,
                 "flow_history":hydraulic_history(topology,journal) if topology is not None else []},rows[::-1]
+
+    async def async_summary(self,rows,now):
+        return await self.summary_cache.get(rows,now,self.hass.async_add_executor_job,summary)
 
     def overview(self,now,offset=0,limit=24,topology=None,journal=()):
         data,rows=self.overview_snapshot(now,offset,limit,topology,journal)

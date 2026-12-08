@@ -50,3 +50,14 @@ class IntelligenceTests(unittest.TestCase):
         b=make_report(t,"a",3600,{},[],advice)
         records=summary([a,b],7200)["24h"]["recommendations"]
         self.assertEqual({x["basis"] for x in records},{"standard","adaptive_relative"})
+
+    def test_full_retention_summary_eight_rooms(self):
+        import time
+        t={"rooms":[{"id":str(i),"name":"Room "+str(i),"heating_target_c":22} for i in range(8)]}
+        rows=[make_report(t,"e",i*3600,{},[],{}) for i in range(2160)]
+        before=time.perf_counter()
+        q=summary(rows,2160*3600)
+        print("Synthetic 90-day summary (8 rooms, empty observations): %.3fs"%(time.perf_counter()-before))
+        self.assertEqual(q["all"]["hours"],2160)
+        self.assertEqual(q["30d"]["hours"],720)
+        self.assertEqual(len(q["all"]["rooms"]),16)
