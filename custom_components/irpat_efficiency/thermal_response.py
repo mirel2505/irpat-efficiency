@@ -5,6 +5,7 @@ No physical control, causal attribution, extrapolation or manufacturer defaults.
 from collections import Counter
 from math import isfinite
 from statistics import median, mean
+from .equipment_reference import heating_flow_review, declared_curve_reference
 
 HOUR=3600
 SLOT=300
@@ -78,6 +79,10 @@ def observed_hour(topology,rows,start,*,changed=False):
         "matched_heating_slots":len(matched[sid]),
         "hydraulics":{k:{"mean":mean(v[k] for v in matched[sid]),"min":min(v[k] for v in matched[sid]),"max":max(v[k] for v in matched[sid])}
                       for k in ("supply_c","return_c","delta_t_c","flow_m3h")} if matched[sid] else {}} for sid,s in sources.items()},"rooms":{}}
+    for sid,source in sources.items():
+        review=heating_flow_review(source,[v["flow_m3h"] for v in matched[sid]])
+        if review is not None:
+            result["sources"][sid]["equipment_flow_review"]=review
     mids={m["id"]:m.get("zone_id") for m in topology.get("manifolds",[])}
     for room in topology.get("rooms",[]):
         rid=room["id"]
@@ -105,6 +110,9 @@ def observed_hour(topology,rows,start,*,changed=False):
         if len(active)==1 and set(active+off)==set(relevant):
             sid=active[0]
             r.update(status="observed_heating",source_id=sid,hydraulics={k:mean(v[k] for v in matched[sid]) for k in matched[sid][0]})
+            curve=declared_curve_reference(sources[sid],mean(v for v in outdoor if finite(v)))
+            if curve is not None:
+                r["illustrative_curve9_c"]=curve
         elif not active and set(off)==set(relevant):
             r.update(status="observed_off",source_id=None)
         else:
@@ -135,6 +143,11 @@ def response_summary(reports):
             entry=sources.setdefault((epoch,sid),{"name":v["name"],"regimes":Counter(),"matched_heating_slots":0})
             entry["regimes"].update(v["regimes"])
             entry["matched_heating_slots"]+=v["matched_heating_slots"]
+            q=v.get("equipment_flow_review")
+            if q:
+                eq=entry.setdefault("equipment_flow_review",{"model":q["model"],"range_m3h":q["range_m3h"],"matched_slots":0,"below":0,"above":0,"within":0})
+                for k in ("matched_slots","below","above","within"):
+                    eq[k]+=q[k]
         has_event=any(v.get("events") or v.get("observed_changes") for v in report.get("hydraulics",{}).values())
         flagged={rid for a in report.get("diagnostics",{}).values() for rid in a.get("sensor_quality",{})}
         for rid,v in observation.get("rooms",{}).items():

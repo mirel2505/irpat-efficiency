@@ -4,6 +4,7 @@ from math import isfinite
 
 from .calculations import thermal_power_w
 from .condensation import assess_room, configured_margin
+from .equipment_reference import reference
 
 
 def _valid(sample, now):
@@ -28,6 +29,9 @@ def source_metrics(source, samples, now):
     result = {'delta_t_c': None, 'thermal_measured_w': value('thermal_power'),
               'thermal_calculated_w': None, 'electrical_w': value('electrical_power'),
               'signed_power_ratio': None, 'cop_status': 'boundary_unconfirmed'}
+    equipment=reference(source)
+    if equipment is not None:
+        result["equipment_reference"]=equipment
     supply, ret, flow = (get(k) for k in ('supply_temperature','return_temperature','flow'))
     if _aligned([supply, ret], now):
         result['delta_t_c'] = supply['value']-ret['value']

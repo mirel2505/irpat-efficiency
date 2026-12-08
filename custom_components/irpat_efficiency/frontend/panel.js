@@ -559,6 +559,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       if(source.source_type==="heat_pump")grid.append(this.card(this.t("Raport instantaneu semnat","Signed instantaneous ratio"),fmt(s.signed_power_ratio,"")));
       box.append(grid);
       if(source.source_type==="heat_pump")box.append(this.node("small",labels[s.cop_status]||s.cop_status,"muted"));
+      if(s.equipment_reference)this.equipmentReferenceDetails(box,s.equipment_reference);
     }
     if(this.displayMode==="cooling"){
       box.append(this.node("h3",this.t("Monitorizare condens","Condensation monitoring")));
@@ -1430,13 +1431,30 @@ class IrpatEfficiencyPanel extends HTMLElement {
     return box;
   }
 
+  equipmentReferenceDetails(parent,v) {
+    const d=this.node("details",undefined,"journal-record");
+    d.append(this.node("summary",this.t("Referințe documentate · ","Documented references · ")+v.model));
+    for(const x of v.nominal_heating||[])d.append(this.node("p","A"+x.outdoor_c+"/W"+x.supply_c+" · "+x.thermal_kw+" kW / "+x.electric_kw+" kW · COP "+x.cop+" · ΔT "+(x.supply_c-x.return_c)+" °C"));
+    d.append(this.node("p",this.t("Interval de debit publicat: ","Published flow range: ")+v.published_flow_range_m3h.join("–")+" m³/h · Hmax "+v.pump_max_head_m+" m"));
+    d.append(this.node("small",this.t("Puncte nominale, nu limite simultane și nu ținte de funcționare. COP real depinde de condiții, putere și agent termic.","Rated points, not simultaneous limits or operating targets. Actual COP depends on conditions, load and fluid."),"muted"));
+    const values=Object.entries(v.controller_reference||{});
+    if(values.length)d.append(this.node("p",this.t("Setări declarate manual (nu citire din echipament): ","Manually declared settings (not device readback): ")+values.map(([k,n])=>k+"="+n).join(" · ")));
+    if(v.ahs_thresholds_differ)d.append(this.node("p",this.t("T4HMIN și T4_AHS_ON diferă. Verifică dacă acesta este regimul hibrid intenționat; pragurile nu dovedesc pornirea centralei.","T4HMIN and T4_AHS_ON differ. Review intended hybrid strategy; thresholds do not prove boiler activation."),"muted"));
+    for(const s of v.sources||[]){const link=this.node("a",s.title);link.href=s.url;link.target="_blank";link.rel="noopener noreferrer";d.append(link);}
+    parent.append(d);
+  }
+
   thermalResponseDetails(parent,data) {
     if(!data)return;
     const fmt=v=>Number.isFinite(v)?v.toFixed(2):"—";
     parent.append(this.node("h3",this.t("Răspuns termic observat · RC3","Observed thermal response · RC3")));
     parent.append(this.node("p",this.t("Observații pe intervale de 3 ore, fără predicții sau reglaje automate. Se separă regimurile, sursele și condițiile hidraulice.","Three-hour observations, not predictions or automatic adjustments. Operating modes, sources and hydraulic conditions are separated."),"muted"));
     const modes={heating:this.t("Încălzire","Heating"),heating_defrost_unverified:this.t("Încălzire, degivrare neconfirmată","Heating, defrost unverified"),off:this.t("Oprit","Off"),defrost:this.t("Degivrare","Defrost"),cooling:this.t("Răcire","Cooling"),dhw:this.t("Apă caldă","DHW"),standby:this.t("Așteptare","Standby"),unknown:this.t("Necunoscut","Unknown")};
-    for(const s of data.sources||[])parent.append(this.node("p",s.name+" · "+Object.entries(s.regimes||{}).map(([m,n])=>(modes[m]||m)+": "+n).join(" · ")+" · "+this.t("eșantioane hidraulice sincronizate ","aligned hydraulic samples ")+s.matched_heating_slots));
+    for(const s of data.sources||[]){
+      parent.append(this.node("p",s.name+" · "+Object.entries(s.regimes||{}).map(([m,n])=>(modes[m]||m)+": "+n).join(" · ")+" · "+this.t("eșantioane hidraulice sincronizate ","aligned hydraulic samples ")+s.matched_heating_slots));
+      const q=s.equipment_flow_review;
+      if(q)parent.append(this.node("small",q.model+" · "+this.t("Debit publicat ","Published flow ")+q.range_m3h.join("–")+" m³/h · "+this.t("sub / în / peste: ","below / within / above: ")+q.below+"/"+q.within+"/"+q.above+this.t(" eșantioane. Verifică măsurarea, nu modifica automat debitul."," samples. Review measurement; do not adjust flow automatically."),"muted"));
+    }
     for(const v of data.room_responses||[]){
       const label=v.regime==="observed_heating"?this.t("Încălzire","Heating"):this.t("Oprire raportată","Reported off");
       const band=(n,step,unit)=>Number.isFinite(n)?fmt(n)+"–"+fmt(n+step)+" "+unit:"—";
@@ -1989,6 +2007,17 @@ class IrpatEfficiencyPanel extends HTMLElement {
         const row=this.node("div",undefined,"setup-item");row.append(this.node("strong","♨️ "+source.name+" · "+(types.find(x=>x[0]===source.source_type)?.[1]||source.source_type)));
         const f=this.setupForm(row,this.t("Aplică numele","Apply name"),()=>this.setupAction("rename",{collection:"sources",id:source.id,name:name.value}));
         const name=this.setupField(f.form,this.t("Nume sursă","Source name"),"text",source.name);name.required=true;f.finish();
+        if(source.source_type==="heat_pump"){
+          const ref=this.node("details",undefined,"remove-confirm");ref.append(this.node("summary",this.t("Model și parametri documentați","Model and documented parameters")));
+          const fields={};
+          const form=this.setupForm(ref,this.t("Salvează referința","Save reference"),()=>this.setupAction("equipment_reference",{id:source.id,profile:model.value||null,settings:Object.fromEntries(Object.entries(fields).filter(([,v])=>v.value!=="").map(([k,v])=>[k,Number(v.value)]))}));
+          const model=this.setupField(form.form,this.t("Model confirmat","Confirmed model"),"select",source.equipment_profile||"",[["",this.t("Generic / neconfirmat","Generic / unconfirmed")],["hyundai_r32_mono_6_be30","Hyundai HYHC-V6W/D2N8-BE30"]]);
+          form.form.append(this.node("small",this.t("Selectează doar modelul exact de pe etichetă. Parametrii sunt opționali, copiați manual din controler; nu sunt comenzi. Schimbarea pornește o nouă perioadă de analiză.","Select the exact nameplate model. Optional parameters are manually copied from the controller, not commands. Changes start a new analysis epoch."),"muted"));
+          for(const [k,ro,en] of [["T4HMIN","Prag inferior încălzire (°C)","Heating lower threshold (°C)"],["T4_AHS_ON","Prag exterior AHS (°C)","AHS outdoor threshold (°C)"],["T1SETH1","Curba 9 · tur la rece (°C)","Curve 9 · cold supply (°C)"],["T1SETH2","Curba 9 · tur la cald (°C)","Curve 9 · warm supply (°C)"],["T4H1","Curba 9 · exterior rece (°C)","Curve 9 · cold outdoor (°C)"],["T4H2","Curba 9 · exterior cald (°C)","Curve 9 · warm outdoor (°C)"],["dT1SH","Histerezis tur (°C)","Supply hysteresis (°C)"],["t_INTERVAL_H","Pauză compresor (min)","Compressor pause (min)"],["t_DELAY_PUMP","Postcirculație (min)","Pump overrun (min)"],["dT1_AHS_ON","Diferență tur AHS (°C)","AHS supply difference (°C)"],["t_AHS_DELAY","Întârziere AHS (min)","AHS delay (min)"]]){
+            fields[k]=this.setupField(form.form,k+" · "+this.t(ro,en),"number",source.controller_reference?.[k]??"");fields[k].step="any";
+          }
+          form.finish();row.append(ref);
+        }
         const roles=[
           ["supply_temperature","Temperatură tur","Supply temperature"],["return_temperature","Temperatură retur","Return temperature"],
           ["flow","Debit","Flow"],["electrical_power","Putere electrică","Electrical power"],

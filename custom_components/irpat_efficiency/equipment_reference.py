@@ -1,0 +1,90 @@
+"""Opt-in model-specific documented references. No device writes or safety limits."""
+from copy import deepcopy
+from math import isfinite
+
+PROFILE_ID="hyundai_r32_mono_6_be30"
+CATALOG={
+    PROFILE_ID:{
+        "model":"HYHC-V6W/D2N8-BE30",
+        "name":"Hyundai R32 monobloc 6 kW",
+        "nominal_heating":[
+            {"outdoor_c":7,"supply_c":35,"return_c":30,"relative_humidity_pct":85,"thermal_kw":6.35,"electric_kw":1.28,"cop":4.95},
+            {"outdoor_c":7,"supply_c":45,"return_c":40,"relative_humidity_pct":85,"thermal_kw":6.30,"electric_kw":1.70,"cop":3.70},
+            {"outdoor_c":7,"supply_c":55,"return_c":47,"relative_humidity_pct":85,"thermal_kw":6.00,"electric_kw":2.03,"cop":2.95}],
+        "published_flow_range_m3h":[.40,1.25],
+        "pump_max_head_m":9,
+        "catalog_heating_outdoor_range_c":[-25,35],
+        "catalog_heating_supply_range_c":[25,65],
+        "sources":[
+            {"title":"Hyundai M-Thermal Mono/Split R32 technical sheet, page 5","url":"https://www.sibotherm.com/wp-content/uploads/Fisa-tehnica-pompa-de-caldura-R32-monobloc-Hyundai.pdf"},
+            {"title":"Hyundai R32 installation manual, printed page 05 (6 kW water flow)","url":"https://www.arenainstalatiilor.ro/fisiere/19162_p_14673_manual_pompa_de_caldura_r32_monobloc_hyundai.pdf"},
+            {"title":"Intermetal Hyundai model table, page 2, 08.08.2022","url":"https://cms.intermetal.bg/storage/uploads/2022/08/08/62f0b008401a4hyundai-08-08-2022.pdf"},
+            {"title":"Sibotherm Hyundai R32 controller parameter explanations","url":"https://www.sibotherm.com/setari-explicate-optimizari-hyundai-r32-r290/"}],
+        "advisory_only":True,
+    }
+}
+# Plausibility validation for manual declarations, not controller parameter ranges.
+FIELDS={
+    "T4HMIN":(-60,45),"T4_AHS_ON":(-60,45),
+    "T1SETH1":(5,90),"T1SETH2":(5,90),"T4H1":(-60,45),"T4H2":(-60,45),
+    "dT1SH":(0,30),"t_INTERVAL_H":(0,1440),"t_DELAY_PUMP":(0,1440),
+    "dT1_AHS_ON":(0,30),"t_AHS_DELAY":(0,1440),
+}
+
+def finite(v):
+    return type(v) in (int,float) and isfinite(v)
+
+def configure_equipment(topology,source_id,profile,settings=None):
+    data=deepcopy(topology)
+    source=next((s for s in data.get("sources",[]) if s["id"]==source_id),None)
+    if source is None or source.get("source_type")!="heat_pump":
+        raise ValueError("invalid_reference")
+    if profile is None:
+        source.pop("equipment_profile",None)
+        source.pop("controller_reference",None)
+        return data
+    if profile not in CATALOG or not isinstance(settings,dict) or not set(settings)<=set(FIELDS):
+        raise ValueError("invalid_equipment_profile")
+    if any(not finite(v) or not FIELDS[k][0]<=v<=FIELDS[k][1] for k,v in settings.items()):
+        raise ValueError("invalid_equipment_profile")
+    if all(k in settings for k in ("T4H1","T4H2")) and settings["T4H1"]>=settings["T4H2"]:
+        raise ValueError("invalid_curve_reference")
+    if all(k in settings for k in ("T1SETH1","T1SETH2")) and settings["T1SETH1"]<settings["T1SETH2"]:
+        raise ValueError("invalid_curve_reference")
+    source["equipment_profile"]=profile
+    source["controller_reference"]=dict(settings)
+    return data
+
+def reference(source):
+    if source.get("source_type")!="heat_pump" or source.get("equipment_profile") not in CATALOG:
+        return None
+    data=deepcopy(CATALOG[source["equipment_profile"]])
+    settings=source.get("controller_reference",{})
+    data["controller_reference"]={k:v for k,v in settings.items() if k in FIELDS and finite(v)}
+    a,b=(data["controller_reference"].get(k) for k in ("T4HMIN","T4_AHS_ON"))
+    data["ahs_thresholds_differ"]=finite(a) and finite(b) and abs(a-b)>1e-9
+    return data
+
+def heating_flow_review(source,flows):
+    """Only passed, aligned heating snapshots; published interval is a reference,
+    not a diagnosis of flow switch, absolute hardware limit or adjustment target."""
+    ref=reference(source)
+    if ref is None:
+        return None
+    lo,hi=ref["published_flow_range_m3h"]
+    numbers=[v for v in flows if finite(v) and v>0]
+    return {"model":ref["model"],"range_m3h":[lo,hi],"matched_slots":len(numbers),
+            "below":sum(v<lo for v in numbers),"above":sum(v>hi for v in numbers),
+            "within":sum(lo<=v<=hi for v in numbers),"advisory_only":True}
+
+def declared_curve_reference(source,outdoor_c):
+    """Linear clamped illustration of manually entered curve 9 points;
+    not the controller output, active curve, or verified controller algorithm."""
+    ref=reference(source)
+    if not ref or not finite(outdoor_c):
+        return None
+    s=ref["controller_reference"]
+    if not all(k in s for k in ("T4H1","T4H2","T1SETH1","T1SETH2")) or s["T4H1"]>=s["T4H2"] or s["T1SETH1"]<s["T1SETH2"]:
+        return None
+    fraction=max(0,min(1,(outdoor_c-s["T4H1"])/(s["T4H2"]-s["T4H1"])))
+    return s["T1SETH1"]+fraction*(s["T1SETH2"]-s["T1SETH1"])
