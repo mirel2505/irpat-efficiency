@@ -1407,6 +1407,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       this.adaptiveEvidenceDetails(body,s.adaptive_evidence);
       this.contextEvidenceDetails(body,s.advanced_context);
       this.weatherPredictionDetails(body,s.weather_predictions);
+      this.sourceOptimizationDetails(body,s.source_optimization);
       body.append(this.node("h3",this.t("Evaluarea și învățarea reglajelor","Adjustment evaluation and learning")));
       for(const e of s.adjustment_effects||[])body.append(this.node("p",(e.room||e.zone)+" · "+({improved:this.t("Echilibru îmbunătățit","Improved balance"),worsened:this.t("Echilibru agravat","Worsened balance"),overshot:this.t("Reglaj excesiv","Overshot"),inconclusive:this.t("Neconcludent","Inconclusive")}[e.outcome]||this.t("Necunoscut","Unknown"))+" · "+(e.saved_review?this.t("Evaluare salvată","Saved review"):this.t("Necesită confirmare","Needs confirmation"))));
       body.append(this.node("h3",this.t("Recomandări distincte","Distinct recommendations")));
@@ -1458,6 +1459,26 @@ class IrpatEfficiencyPanel extends HTMLElement {
     if(v.ahs_thresholds_differ)d.append(this.node("p",this.t("T4HMIN și T4_AHS_ON diferă. Verifică dacă acesta este regimul hibrid intenționat; pragurile nu dovedesc pornirea centralei.","T4HMIN and T4_AHS_ON differ. Review intended hybrid strategy; thresholds do not prove boiler activation."),"muted"));
     for(const s of v.sources||[]){const link=this.node("a",s.title);link.href=s.url;link.target="_blank";link.rel="noopener noreferrer";d.append(link);}
     parent.append(d);
+  }
+
+  sourceOptimizationDetails(parent,data) {
+    if(!data?.length)return;
+    const box=this.node("details",undefined,"journal-record");
+    box.append(this.node("summary",this.t("Diagnostic surse, curbe și praguri hibride","Source diagnostics, curves and hybrid thresholds")));
+    const fmt=v=>Number.isFinite(v)?v.toFixed(2):"—";
+    const labels={persistent_supply_deficit:this.t("Deficit persistent tur față de ținta raportată","Persistent supply target deficit"),requested_frequency_not_reached:this.t("Frecvență solicitată neatingibilă în observații","Requested frequency not reached in observations"),near_or_above_lab_capacity_reference:this.t("Aport calculat apropiat/deasupra capacității de laborator","Calculated output near/above laboratory reference"),flow_below_documented_reference:this.t("Debit sub referința documentată","Flow below documented reference"),flow_above_documented_reference:this.t("Debit peste referința documentată","Flow above documented reference")};
+    for(const v of data){
+      box.append(this.node("h4",v.source+" · "+new Date(v.last_hour*1000).toLocaleString()));
+      for(const f of v.findings||[])box.append(this.node("p",labels[f]||f));
+      if(Number.isFinite(v.mean_gap_c))box.append(this.node("small",this.t("Abatere medie tur 3h: ","Three-hour mean supply gap: ")+fmt(v.mean_gap_c)+" °C","muted"));
+      if(v.curve_reference){const q=v.curve_reference;box.append(this.node("p",q.closest_reference?this.t("Curba cea mai apropiată de funcționarea echilibrată observată: ","Curve closest to previously balanced operation: ")+q.closest_reference.curve+" · MAE "+fmt(q.closest_reference.mae_c)+" °C":this.t("Nicio curbă nu se potrivește criteriilor.","No curve meets criteria.")));box.append(this.node("small",this.t("Potrivire istorică, nu optim de consum demonstrat.","Historical match, not a proven energy optimum."),"muted"));}
+      if(v.hybrid_scenario){const q=v.hybrid_scenario;box.append(this.node("p",this.t("Scenariu necesar la țintă vs capacitate maximă de laborator, fără aporturi/degivrări.","Target load vs maximum laboratory capacity scenario, without gains/defrost.")));
+        for(const a of q.rows||[])box.append(this.node("small","A"+a.outdoor_c+"/W"+fmt(a.curve_supply_c)+" · "+fmt(a.loss_kw)+" / "+fmt(a.max_lab_kw)+" kW · COP "+fmt(a.normal_lab_cop)+(Number.isFinite(a.hp_cost)?" · "+fmt(a.hp_cost)+" "+(q.currency||"")+"/kWh":""),"muted"));
+        for(const b of q.thermal_crossing_bands_c||[])box.append(this.node("p",this.t("Interval posibil prag termic: ","Possible thermal crossing band: ")+b.join("…")+" °C"));
+        for(const a of q.economic_crossings||[])box.append(this.node("p",a.name+" · "+fmt(a.per_kwh)+" "+(q.currency||"")+"/kWh · "+this.t("intervale posibile prag economic: ","possible economic crossing bands: ")+(a.crossing_bands_c.map(b=>b.join("…")+" °C").join(", ")||"—")));
+      }
+    }
+    box.append(this.node("small",this.t("Indicii, nu cauze dovedite sau comenzi. Degivrările măsurate și recuperarea sunt în istoricul dedicat; nu se presupune penalizare fără măsurători.","Evidence, not proven causes or commands. Measured defrost/recovery remain in the dedicated history; no assumed penalty."),"muted"));parent.append(box);
   }
 
   weatherPredictionDetails(parent,data) {
