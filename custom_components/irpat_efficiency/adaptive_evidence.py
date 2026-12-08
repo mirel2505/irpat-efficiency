@@ -164,5 +164,14 @@ def summarize(reports):
         out.append({"epoch":epoch,"role_key":key,"entity_id":entity,"unit":unit,
                     "last_report_at":ts,"last_value":points[ts],"age_s":max(0,end-ts),
                     "within_review_age":0<=end-ts<=c["review_age_s"],**c})
-    return {"cadence":out,"distribution":[v for k,v in distribution.items() if v["hour"]==last.get(k)==end-HOUR],
+    # Independent paired descriptive reports, never power or COP calculations.
+    index={(v["epoch"],v["role_key"]):v for v in out}
+    comparisons=[]
+    for (epoch,key),a in index.items():
+        if not key.startswith("sources:") or not key.endswith(":target_supply_temperature"):
+            continue
+        b=index.get((epoch,key.rsplit(":",1)[0]+":supply_temperature"))
+        if b and a["within_review_age"] and b["within_review_age"] and a["unit"]==b["unit"]=="°C" and abs(a["last_report_at"]-b["last_report_at"])<=900 and a["entity_id"]!=b["entity_id"]:
+            comparisons.append({"source_id":key.split(":")[1],"epoch":epoch,"target_c":a["last_value"],"supply_c":b["last_value"],"gap_c":a["last_value"]-b["last_value"],"separation_s":abs(a["last_report_at"]-b["last_report_at"]),"basis":"descriptive_report_pair_not_strict_measurement"})
+    return {"cadence":out,"comparisons":comparisons,"distribution":[v for k,v in distribution.items() if v["hour"]==last.get(k)==end-HOUR],
             "advisory_only":True}

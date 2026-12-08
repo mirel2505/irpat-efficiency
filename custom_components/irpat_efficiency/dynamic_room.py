@@ -120,6 +120,7 @@ def hourly(topology,observation,physics,context,distribution):
             x=measured(own,role)
             if x is None and not p.get(role) and p.get("zero_gain_scenario") is True: x=0.
             if x is not None: gains[role]=x
+        for role,x in gains.items(): row[role+"_w"]=x
         if len(gains)==2:
             row["gain_basis"]="declared_zero_where_unmeasured" if not p.get("internal_gain") or not p.get("solar_gain") else "reported_gains"
         for k in ("wind_speed","outdoor_humidity","solar_irradiance","ground_temperature"):
@@ -180,6 +181,7 @@ def summarize(reports,now):
             if i>=6 and seq[-1][0]//HOUR%6!=0: continue
             key=(5*int(mean(v["outdoor_c"] for v in vs)//5),vs[-1]["heat_basis"])
             stable[key].append(mean(v["heat_w"] for v in vs))
+        item["environment_associations"]=environment_associations(series)
         item["load_observations"]=[{"outdoor_band_start_c":k[0],"basis":k[1],"windows":len(v),"median_heat_w":median(v),"min_heat_w":min(v),"max_heat_w":max(v)} for k,v in stable.items() if len(v)>=3]
         # Fixed declared network, no test-set parameter search. Simulate
         # sequentially with measured inputs, 24h warm-up of latent nodes.
@@ -221,3 +223,39 @@ def summarize(reports,now):
                 item["next_hour"]={"air_c":prediction[0],"slab_c":prediction[1],"wall_c":prediction[2],
                                   "basis":"constant_latest_inputs_conditional"}
     return result
+
+def environment_associations(series):
+    """Matched descriptive rate contrasts; not causal coefficients."""
+    fields={"wind_speed":(2,5),"humidity":(40,60),"outdoor_humidity":(50,80),
+            "solar_irradiance":(50,200),"solar_gain_w":(20,200),"internal_gain_w":(20,200),
+            "ground_temperature":(5,12)}
+    buckets=defaultdict(lambda:{"low":[],"high":[]})
+    for (t,a),(u,b) in zip(series,series[1:]):
+        if u-t!=HOUR or any(v.get("status")=="open_window_observed" for v in (a,b)):
+            continue
+        if not all(finite(v.get(k)) for v in (a,b) for k in ("temperature_c","outdoor_c","heat_w")):
+            continue
+        if abs(a["outdoor_c"]-b["outdoor_c"])>2 or abs(a["heat_w"]-b["heat_w"])>150 or a.get("heat_basis")!=b.get("heat_basis") or a.get("source_id")!=b.get("source_id"):
+            continue
+        rate=b["temperature_c"]-a["temperature_c"]
+        if abs(rate)>1:continue
+        for key,(low,high) in fields.items():
+            value=a.get(key)
+            if not finite(value):continue
+            category="low" if value<=low else "high" if value>=high else None
+            if category:
+                group=(key,2*int(a["outdoor_c"]//2),200*int(a["heat_w"]//200),int(a["temperature_c"]),a.get("heat_basis"),a.get("source_id"))
+                buckets[group][category].append((t,rate))
+    out=[]
+    for group,v in buckets.items():
+        lo,hi=v["low"],v["high"]
+        if min(len(lo),len(hi))<6 or min(len({t//86400 for t,_ in lo}),len({t//86400 for t,_ in hi}))<3:
+            continue
+        diff=median(x for _,x in hi)-median(x for _,x in lo)
+        if abs(diff)<.1:continue
+        key,outdoor,heat,temp,basis,sid=group
+        out.append({"role":key,"low_threshold":fields[key][0],"high_threshold":fields[key][1],
+                    "outdoor_band_start_c":outdoor,"heat_band_start_w":heat,"indoor_band_start_c":temp,
+                    "low_count":len(lo),"high_count":len(hi),"rate_difference_c_h":diff,
+                    "heat_basis":basis,"source_id":sid,"basis":"matched_association_not_causation"})
+    return sorted(out,key=lambda x:abs(x["rate_difference_c_h"]),reverse=True)[:12]

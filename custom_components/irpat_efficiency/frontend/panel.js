@@ -1471,6 +1471,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       const o=v.last_observation||{};
       box.append(this.node("h4",v.room));
       box.append(this.node("p",this.t("Aport estimat / necesar la țintă: ","Estimated input / target load: ")+fmt(o.heat_w)+" / "+fmt(o.target_loss_w)+" W · "+this.t("schimb cu vecinii ","neighbor exchange ")+fmt(o.neighbor_exchange_w)+" W"));
+      for(const q of v.environment_associations||[])box.append(this.node("small",q.role+" · "+this.t("diferență asociată de ritm ","associated rate difference ")+fmt(q.rate_difference_c_h)+" °C/h · "+q.low_count+"/"+q.high_count+this.t(" observații · nu cauzalitate"," observations · not causality"),"muted"));
       for(const q of v.load_observations||[])box.append(this.node("small",this.t("Exterior ","Outdoor ")+q.outdoor_band_start_c+"…"+(q.outdoor_band_start_c+5)+"°C · "+fmt(q.median_heat_w)+" W · "+q.windows+this.t(" ferestre aproape staționare"," near-steady windows"),"muted"));
       box.append(this.node("small",(v.status==="holdout_passed"?this.t("Model validat temporal (condițional)","Temporally validated model (conditional)"):v.status==="not_validated"?this.t("Model nevalidat","Model not validated"):this.t("Date în colectare","Collecting evidence"))+" · n="+(v.eligible_examples||0),"muted"));
       if(v.test)box.append(this.node("small","MAE "+fmt(v.test.mae_c)+" °C · "+this.t("persistență ","persistence ")+fmt(v.test.persistence_mae_c)+" °C","muted"));
@@ -1531,6 +1532,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     box.append(this.node("summary",this.t("Ritm senzori și distribuție estimată · RC5","Sensor cadence and estimated distribution · RC5")));
     box.append(this.node("small",this.t("Raportări distincte HA, prag adaptiv pentru analiză descriptivă. Nu relaxează validarea puterii, degivrării sau echilibrării.","Distinct HA reports, adaptive descriptive review age. Does not relax power, defrost or balancing validation."),"muted"));
     for(const v of data.cadence||[])box.append(this.node("p",v.entity_id+" · "+v.distinct_reports+this.t(" raportări · mediană "," reports · median ")+fmt(v.median_gap_s==null?null:v.median_gap_s/60)+" min · "+this.t("prag orientativ ","review age ")+fmt(v.review_age_s/60)+" min · "+(v.within_review_age?this.t("în interval","within age"):this.t("vechi","aged"))));
+    for(const v of data.comparisons||[])box.append(this.node("small",this.t("Tur orientativ: țintă / real / abatere ","Descriptive supply: target / actual / gap ")+fmt(v.target_c)+" / "+fmt(v.supply_c)+" / "+fmt(v.gap_c)+" °C · "+fmt(v.separation_s/60)+this.t(" min între raportări; nu este probă de limitare."," min between reports; not proof of limitation."),"muted"));
     for(const v of data.distribution||[]){
       box.append(this.node("p",v.profiles+this.t(" profile manuale comparabile · vechime "," comparable manual profiles · age ")+fmt(v.age_h)+" h"));
       for(const [id,q] of Object.entries(v.rooms||{}))box.append(this.node("small",(v.room_names?.[id]||id)+" · "+fmt(q.estimated_lmin)+" L/min · "+this.t("amplitudine istorică ","historical spread ")+fmt(q.share_spread_lmin)+" L/min","muted"));
