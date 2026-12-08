@@ -6,11 +6,12 @@ ROLE_GROUPS = {
     'rooms': ('humidity', 'surface_temperature'),
     'sources': ('supply_temperature', 'return_temperature', 'flow', 'electrical_power',
                 'electrical_energy', 'thermal_power', 'thermal_energy', 'compressor', 'defrost',
-                'burner', 'pump', 'pressure'),
+                'burner', 'pump', 'pressure', 'target_supply_temperature',
+                'compressor_frequency', 'requested_compressor_frequency', 'pump_pwm', 'auxiliary_heat_request'),
     'manifolds': ('supply_temperature', 'return_temperature', 'flow', 'pressure', 'pump'),
 }
-TEMPERATURES = ('surface_temperature', 'supply_temperature', 'return_temperature')
-BINARY = ('compressor', 'defrost', 'burner', 'pump')
+TEMPERATURES = ('surface_temperature', 'supply_temperature', 'return_temperature', 'target_supply_temperature')
+BINARY = ('compressor', 'defrost', 'burner', 'pump', 'auxiliary_heat_request')
 UNITS = {
     'humidity': ('%', {'%': 1}),
     'flow': ('m³/h', {'m³/h': 1, 'm3/h': 1, 'L/min': .06, 'l/min': .06, 'L/h': .001, 'l/h': .001}),
@@ -19,6 +20,9 @@ UNITS = {
     'electrical_energy': ('kWh', {'Wh': .001, 'kWh': 1, 'MWh': 1000}),
     'thermal_energy': ('kWh', {'Wh': .001, 'kWh': 1, 'MWh': 1000}),
     'pressure': ('bar', {'bar': 1, 'kPa': .01, 'Pa': .00001, 'MPa': 10}),
+    'compressor_frequency': ('Hz', {'Hz': 1, 'kHz': 1000}),
+    'requested_compressor_frequency': ('Hz', {'Hz': 1, 'kHz': 1000}),
+    'pump_pwm': ('%', {'%': 1}),
 }
 
 
@@ -74,6 +78,6 @@ def convert(role, value, unit):
         return None, canonical
     if not isfinite(number) or (number < 0 and role not in ('thermal_power', 'thermal_energy')):
         return None, canonical
-    if role == 'humidity' and not 0 < number <= 100:
+    if (role == 'humidity' and not 0 < number <= 100) or (role == 'pump_pwm' and not 0 <= number <= 100):
         return None, canonical
     return number, canonical

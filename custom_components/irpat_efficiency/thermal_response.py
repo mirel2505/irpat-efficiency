@@ -80,6 +80,33 @@ def observed_hour(topology,rows,start,*,changed=False):
         "hydraulics":{k:{"mean":mean(v[k] for v in matched[sid]),"min":min(v[k] for v in matched[sid]),"max":max(v[k] for v in matched[sid])}
                       for k in ("supply_c","return_c","delta_t_c","flow_m3h")} if matched[sid] else {}} for sid,s in sources.items()},"rooms":{}}
     for sid,source in sources.items():
+        # Keep actuator telemetry separate from a proven cause. Requested and actual
+        # frequency, target and actual supply must be fresh and time-aligned.
+        comparisons={"target_supply_gap_c":[],"frequency_gap_hz":[],"pump_pwm_pct":[]}
+        aux=Counter()
+        for stamp in slots:
+            row=rows.get(str(stamp),{})
+            at=capture_time(row,stamp)
+            if at is None:
+                continue
+            if regime(row,source,roles[sid],at)=="heating":
+                for name,pair,unit in (
+                        ("target_supply_gap_c",("target_supply_temperature","supply_temperature"),"°C"),
+                        ("frequency_gap_hz",("requested_compressor_frequency","compressor_frequency"),"Hz")):
+                    values=[value(row,sid,k,at,unit) for k in pair]
+                    if all(finite(v) for v in values) and abs(sample(row,sid,pair[0])["timestamp"]-sample(row,sid,pair[1])["timestamp"])<=300:
+                        comparisons[name].append(values[0]-values[1])
+                pwm=value(row,sid,"pump_pwm",at,"%")
+                if finite(pwm) and 0<=pwm<=100:
+                    comparisons["pump_pwm_pct"].append(pwm)
+            request=sample(row,sid,"auxiliary_heat_request")
+            ts=request.get("timestamp")
+            if request.get("status")=="reported" and finite(ts) and 0<=at-ts<=900 and type(request.get("value")) is bool:
+                aux["requested" if request["value"] else "not_requested"]+=1
+        result["sources"][sid]["controller_observations"]={
+            "heating":{k:{"count":len(v),"mean":mean(v),"min":min(v),"max":max(v)} for k,v in comparisons.items() if v},
+            "auxiliary_request_samples":dict(aux),
+        }
         review=heating_flow_review(source,[v["flow_m3h"] for v in matched[sid]])
         if review is not None:
             result["sources"][sid]["equipment_flow_review"]=review
@@ -143,6 +170,15 @@ def response_summary(reports):
             entry=sources.setdefault((epoch,sid),{"name":v["name"],"regimes":Counter(),"matched_heating_slots":0})
             entry["regimes"].update(v["regimes"])
             entry["matched_heating_slots"]+=v["matched_heating_slots"]
+            control=v.get("controller_observations",{})
+            observed=entry.setdefault("controller_observations",{"heating":{},"auxiliary_request_samples":Counter()})
+            observed["auxiliary_request_samples"].update(control.get("auxiliary_request_samples",{}))
+            for k,x in control.get("heating",{}).items():
+                metric=observed["heating"].setdefault(k,{"count":0,"sum":0.0,"min":x["min"],"max":x["max"]})
+                metric["count"]+=x["count"]
+                metric["sum"]+=x["mean"]*x["count"]
+                metric["min"]=min(metric["min"],x["min"])
+                metric["max"]=max(metric["max"],x["max"])
             q=v.get("equipment_flow_review")
             if q:
                 eq=entry.setdefault("equipment_flow_review",{"model":q["model"],"range_m3h":q["range_m3h"],"matched_slots":0,"below":0,"above":0,"within":0})
@@ -191,4 +227,7 @@ def response_summary(reports):
         times=sorted(v.pop("reports"))
         gaps=[b-a for a,b in zip(times,times[1:]) if 0<b-a<=86400]
         v.update(distinct_reports=len(times),observed_gap_count=len(gaps),median_observed_gap_min=median(gaps)/60 if len(gaps)>=5 else None)
+    for source in sources.values():
+        for metric in source.get("controller_observations",{}).get("heating",{}).values():
+            metric["mean"]=metric.pop("sum")/metric["count"]
     return {"sources":list(sources.values()),"room_responses":list(windows.values()),"sensor_cadence":list(cadence.values()),"advisory_only":True}

@@ -79,3 +79,17 @@ class ResponseTests(unittest.TestCase):
         result=response_summary([first,second])
         self.assertEqual(result["sensor_cadence"][0]["distinct_reports"],1)
         self.assertEqual(result["room_responses"],[])
+
+
+    def test_controller_comparisons_require_aligned_readings(self):
+        rows=self.rows()
+        for stamp,row in rows.items():
+            for role,value,unit in (("target_supply_temperature",36,"°C"),("compressor_frequency",91,"Hz"),("requested_compressor_frequency",95,"Hz"),("pump_pwm",40,"%"),("auxiliary_heat_request",True,None)):
+                row["telemetry"]["sources:s:"+role]={"status":"reported","timestamp":int(stamp),"unit":unit,"value":value}
+        rows["600"]["telemetry"]["sources:s:requested_compressor_frequency"]["timestamp"]=0
+        h=observed_hour(self.t,rows,0)["sources"]["s"]["controller_observations"]
+        self.assertEqual(h["heating"]["frequency_gap_hz"]["count"],11)
+        self.assertEqual(h["heating"]["frequency_gap_hz"]["mean"],4)
+        self.assertEqual(h["heating"]["target_supply_gap_c"]["mean"],1)
+        self.assertEqual(h["auxiliary_request_samples"]["requested"],12)
+        self.assertEqual(h["heating"]["pump_pwm_pct"]["mean"],40)

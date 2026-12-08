@@ -63,7 +63,12 @@
         "defrost": "Defrost",
         "burner": "Burner",
         "pump": "Pump",
-        "pressure": "Pressure"
+        "pressure": "Pressure",
+        "target_supply_temperature": "Reported supply target",
+        "compressor_frequency": "Compressor frequency",
+        "requested_compressor_frequency": "Requested compressor frequency",
+        "pump_pwm": "Circulator PWM signal",
+        "auxiliary_heat_request": "Auxiliary heat request"
       }
     },
     "fluid_type": {

@@ -63,7 +63,12 @@
         "defrost": "Degivrare",
         "burner": "Arzător",
         "pump": "Pompă",
-        "pressure": "Presiune"
+        "pressure": "Presiune",
+        "target_supply_temperature": "Țintă tur raportată",
+        "compressor_frequency": "Frecvență compresor",
+        "requested_compressor_frequency": "Frecvență compresor cerută",
+        "pump_pwm": "Semnal PWM circulator",
+        "auxiliary_heat_request": "Cerere sursă auxiliară"
       }
     },
     "fluid_type": {

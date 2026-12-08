@@ -63,3 +63,12 @@ class TelemetryTests(unittest.TestCase):
         self.assertTrue(energy['sources'][0]['power_boundary_confirmed'])
         removed = set_binding(t, 'sources', 's', 'electrical_power', None)
         self.assertFalse(removed['sources'][0]['power_boundary_confirmed'])
+
+
+    def test_optional_controller_telemetry_units(self):
+        self.assertEqual(convert("compressor_frequency",91,"Hz"),(91,"Hz"))
+        self.assertEqual(convert("requested_compressor_frequency",.095,"kHz"),(95,"Hz"))
+        self.assertEqual(convert("target_supply_temperature",95,"°F"),(35,"°C"))
+        self.assertEqual(convert("pump_pwm",0,"%"),(0,"%"))
+        self.assertEqual(convert("pump_pwm",101,"%"),(None,"%"))
+        self.assertEqual(convert("auxiliary_heat_request","on",None),(True,None))
