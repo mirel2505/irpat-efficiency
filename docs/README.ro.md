@@ -36,7 +36,7 @@ THERMELYVO este o integrare locală pentru Home Assistant, dedicată monitoriză
 
 <table><tr><td width="50%"><a href="images/expert.jpg"><img src="images/expert.jpg" alt="Modul Expert"></a></td><td width="50%"><a href="images/setup.jpg"><img src="images/setup.jpg" alt="Configurare ghidată"></a></td></tr><tr><td align="center"><b>Analiză Expert</b></td><td align="center"><b>Configurare ghidată</b></td></tr></table>
 
-## Inteligență termică adaptivă (RC2–RC5, inclusă în 0.1.0)
+## Inteligență termică adaptivă (RC2–RC5, inclusă în 1.0.0)
 
 - **Calitatea datelor:** ritm adaptiv al raportărilor distincte ale senzorilor, verificarea prospețimii și conflictelor, diagnosticarea blocajelor meteo, observații sincronizate orar, asocierea întârzierilor termice și a efectelor luminii naturale. Senzorii lenți nu relaxează criteriile stricte de putere, izolare și degivrare.
 - **Referințe echipamente:** profil opțional Hyundai 6 kW pentru modelul exact, curbe de încălzire joasă/înaltă 1–8 și curba 9 declarată, import local opțional al grilei de capacitate, parametri AHS și controler, referință opțională SHIMGE PWM1. Referința Ariston GENUS ONE+ WI-FI 24 este pentru G20, nu GPL. Tabelele tehnice cu acces restricționat nu sunt distribuite.
@@ -59,13 +59,13 @@ Meteoreglare, echilibrare hidraulică și echilibrare termică. Preferăm instal
 
 Integrarea oferă recomandări consultative, nu comandă echipamentele și nu garantează economii. Este necesară protecție independentă împotriva condensului în răcire.
 
-## Instalare — versiunea finală 0.1.0
+## Instalare — versiunea finală 1.0.0
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirel2505&repository=irpat-efficiency&category=integration)
 
-Adaugă repository-ul ca integrare personalizată în HACS, selectează versiunea publicată `0.1.0` (după apariția în Releases), repornește Home Assistant dacă este necesar și caută **THERMELYVO** în Devices & services. Deschide panoul din meniul lateral pentru configurare.
+Adaugă repository-ul ca integrare personalizată în HACS, selectează versiunea publicată `1.0.0` (după apariția în Releases), repornește Home Assistant dacă este necesar și caută **THERMELYVO** în Devices & services. Deschide panoul din meniul lateral pentru configurare.
 
-Fă un backup înainte de actualizare. Domeniul tehnic vechi este păstrat pentru compatibilitate. Dezvoltarea funcțională a proiectului original este încheiată prin decizia proprietarului. Versiunea finală 0.1.0 păstrează funcțiile RC5 și se publică drept release final, non-pre-release, numai după trecerea celor trei suite CI pe commitul exact. Statutul de distribuție nu reprezintă certificarea instalației sau validarea completă în exploatare reală. Validarea pe instalații reale și performanța pe termen lung nu sunt confirmate independent. Nu sunt implementate comenzi către echipamente, optimizarea curbei de răcire, fotovoltaice, probe cantitative cu surse simultane ori certificarea echilibrării.
+Fă un backup înainte de actualizare. Domeniul tehnic vechi este păstrat pentru compatibilitate. Dezvoltarea funcțională a proiectului original este încheiată prin decizia proprietarului. Versiunea finală 1.0.0 păstrează funcțiile RC5 și se publică drept release final, non-pre-release, numai după trecerea celor trei suite CI pe commitul exact. Statutul de distribuție nu reprezintă certificarea instalației sau validarea completă în exploatare reală. Validarea pe instalații reale și performanța pe termen lung nu sunt confirmate independent. Nu sunt implementate comenzi către echipamente, optimizarea curbei de răcire, fotovoltaice, probe cantitative cu surse simultane ori certificarea echilibrării.
 
 ## Suport
 

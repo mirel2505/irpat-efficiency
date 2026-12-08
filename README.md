@@ -10,7 +10,7 @@
 
 Local, read-only thermal and energy analytics for Home Assistant.
 
-[![Final release 0.1.0](https://img.shields.io/badge/THERMELYVO-0.1.0-2563eb?style=flat-square)](https://github.com/mirel2505/irpat-efficiency/releases)
+[![Final release 1.0.0](https://img.shields.io/badge/THERMELYVO-1.0.0-2563eb?style=flat-square)](https://github.com/mirel2505/irpat-efficiency/releases)
 [![Calculation tests](https://github.com/mirel2505/irpat-efficiency/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mirel2505/irpat-efficiency/actions/workflows/tests.yml)
 [![Browser validation](https://github.com/mirel2505/irpat-efficiency/actions/workflows/browser.yml/badge.svg?branch=main)](https://github.com/mirel2505/irpat-efficiency/actions/workflows/browser.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2563eb?style=flat-square)](LICENSE)
@@ -76,7 +76,7 @@ The bilingual panel includes five compact dashboard sections (Home, Circuits, En
 - **RC1:** Romanian-first panel, persistent hourly intelligence journal and period summaries, relative flow learning and 24-hour balance before supply-temperature review. No automatic equipment control.
 - **Beta 4:** sensor offsets, individual comfort tolerances, building details, per-area metrics, configurable condensation warnings, optional local notifications and a searchable help center. Heating advice checks six-hour persistence and weather comparability.
 
-### Adaptive thermal intelligence (RC2–RC5, included in 0.1.0)
+### Adaptive thermal intelligence (RC2–RC5, included in 1.0.0)
 
 - **Data quality and learning:** adaptive review of distinct sensor reports, freshness and conflict diagnostics, weather-comparability explanations, hourly synchronized operating-state observations, and room-specific response/lag and daylight associations. Slow reporting does not relax strict power, defrost or isolation checks.
 - **Equipment references:** opt-in exact-model Hyundai 6 kW profile, low/high heating curves 1–8 and declared curve 9, optional local capacity-grid import, documented AHS/controller parameters and optional SHIMGE PWM1 reference. Exact Ariston GENUS ONE+ WI-FI 24 reference is for G20, not LPG. Manufacturer references are comparisons, not universal safety limits. Restricted capacity tables are not shipped.
@@ -91,11 +91,11 @@ Technical references: [RC2](docs/RC2_DEVELOPMENT.md) · [RC3](docs/RC3_DEVELOPME
 
 ## Installation
 
-> **Final version 0.1.0.** Install only after the [release is published](https://github.com/mirel2505/irpat-efficiency/releases). Make a current Home Assistant backup; real-installation validation remains limited.
+> **Final version 1.0.0.** Install only after the [release is published](https://github.com/mirel2505/irpat-efficiency/releases). Make a current Home Assistant backup; real-installation validation remains limited.
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirel2505&repository=irpat-efficiency&category=integration)
 
-1. Add this repository as a custom **Integration** in HACS and select `0.1.0` from the published release versions.
+1. Add this repository as a custom **Integration** in HACS and select `1.0.0` from the published release versions.
 2. Restart Home Assistant if required.
 3. Go to **Settings → Devices & services → Add integration**, search for **THERMELYVO**, and add it.
 4. Open **THERMELYVO** in the sidebar and select **Set up home** to configure your rooms, circuits, heat sources and sensors.
@@ -108,7 +108,7 @@ The configuration shortcut is not an installer. [Detailed installation, upgrade 
 
 ## Project status
 
-Final planned release of the original THERMELYVO project; feature development is closed by the owner. Version 0.1.0 preserves the RC5 functionality and is published as the final non-prerelease only after all three CI suites pass on the exact commit. This distribution status is not a claim of field validation, certified hydraulic balance, guaranteed savings or complete original specification delivery. Live HAOS recovery, long-term resource performance and real-installation model validation have not been independently confirmed. [Release notes](CHANGELOG.md) · [Releases](https://github.com/mirel2505/irpat-efficiency/releases). Heating recommendations require adequate aligned history, comparable operating conditions and review by the user. The project does not certify hydraulic balance or guarantee savings. Cooling curve optimization is not currently supported. Beta 2 quantitative trials require independent reviewed evidence, fresh flow readings and user-verified limits. Alternate-source systems require separate source mode and flow sensors and confirmed isolation; simultaneous operation and multi-manifold quantitative trials remain unsupported. See [Beta 2 technical notes](docs/BETA2_DEVELOPMENT.md).
+Final planned release of the original THERMELYVO project; feature development is closed by the owner. Version 1.0.0 preserves the RC5 functionality and is published as the final non-prerelease only after all three CI suites pass on the exact commit. This distribution status is not a claim of field validation, certified hydraulic balance, guaranteed savings or complete original specification delivery. Live HAOS recovery, long-term resource performance and real-installation model validation have not been independently confirmed. [Release notes](CHANGELOG.md) · [Releases](https://github.com/mirel2505/irpat-efficiency/releases). Heating recommendations require adequate aligned history, comparable operating conditions and review by the user. The project does not certify hydraulic balance or guarantee savings. Cooling curve optimization is not currently supported. Beta 2 quantitative trials require independent reviewed evidence, fresh flow readings and user-verified limits. Alternate-source systems require separate source mode and flow sensors and confirmed isolation; simultaneous operation and multi-manifold quantitative trials remain unsupported. See [Beta 2 technical notes](docs/BETA2_DEVELOPMENT.md).
 
 [Implementation status](IMPLEMENTATION_STATUS.md) · [Algorithms](ALGORITHMS.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Test runs](https://github.com/mirel2505/irpat-efficiency/actions)
 

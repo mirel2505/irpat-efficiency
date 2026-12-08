@@ -1,4 +1,4 @@
-name: Publish THERMELYVO final 0.1.0
+name: Publish THERMELYVO final 1.0.0
 on:
   workflow_run:
     workflows: ["Calculation tests", "Home Assistant Core compatibility", "Browser panel validation"]
@@ -8,7 +8,7 @@ permissions:
   contents: write
   actions: read
 concurrency:
-  group: thermelyvo-final-release
+  group: thermelyvo-final-1-release
   cancel-in-progress: false
 jobs:
   publish:
@@ -29,7 +29,7 @@ jobs:
             exit 0
           fi
           version=$(gh api "repos/$GH_REPO/contents/custom_components/irpat_efficiency/manifest.json?ref=$CANDIDATE" --jq .content | base64 -d | jq -r .version)
-          if [[ "$version" != "0.1.0" ]]; then
+          if [[ "$version" != "1.0.0" ]]; then
             echo "Not the one-time final candidate."
             exit 0
           fi
@@ -58,6 +58,6 @@ jobs:
             echo "Main changed; skip."
             exit 0
           fi
-          gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$CANDIDATE" --jq .content | base64 -d | awk '/^## 0[.]1[.]0 / {p=1} /^## 0[.]1[.]0-rc[.]5 / {p=0} p' > release-notes.md
+          gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$CANDIDATE" --jq .content | base64 -d | awk '/^## 1[.]0[.]0 / {p=1} /^## 0[.]1[.]0 / {p=0} p' > release-notes.md
           test -s release-notes.md
-          gh release create 0.1.0 --repo "$GH_REPO" --target "$CANDIDATE" --title "THERMELYVO 0.1.0 — Final" --latest --notes-file release-notes.md
+          gh release create 1.0.0 --repo "$GH_REPO" --target "$CANDIDATE" --title "THERMELYVO 1.0.0 — Final" --latest --notes-file release-notes.md

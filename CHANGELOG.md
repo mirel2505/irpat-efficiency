@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0 — Final stable milestone (2026-12-08)
+
+Owner-approved 1.0.0 version designation for the completed original THERMELYVO project. Identical functional scope to 0.1.0, with updated version metadata and documentation. No changes to algorithms, storage, equipment control or installation identity. Publication requires all three CI suites on the exact main commit. Existing 0.1.0 remains available as a historical release. Back up before upgrading; real-installation validation, long-term performance and complete HAOS recovery remain unconfirmed.
+
 ## 0.1.0 — Final release (2026-12-08)
 
 Final distribution of the original THERMELYVO Home Assistant integration, based on RC5. No functional algorithm, device-control or storage changes; version metadata and bilingual documentation refreshed. Includes all RC1–RC5 advisory features, equipment references, hydraulic learning, conditional room forecasts, building models, defrost analysis and hybrid/curve comparisons. Publication as a non-prerelease is gated on successful calculation/package, Chromium and pinned Home Assistant Core suites for the exact main commit. Back up before updating, retain the existing entry and journal. Feature development is closed by the owner; field validation, long-term performance and full HAOS recovery remain unconfirmed. No automatic equipment control, PV, certified balance or guaranteed savings. [Features](README.md) · [Română](docs/README.ro.md) · [RC5 limits](docs/RC5_DEVELOPMENT.md).
