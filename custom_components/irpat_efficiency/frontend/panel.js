@@ -1403,6 +1403,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       for(const [k,n] of Object.entries(s.diagnostic_statuses||{}))body.append(this.node("p",state(k)+" · "+n+" "+this.t("analize","analyses")));
       this.thermalResponseDetails(body,s.thermal_response);
       this.roomModelDetails(body,s.room_model);
+      this.roomPhysicsDetails(body,s.room_physics);
       body.append(this.node("h3",this.t("Evaluarea și învățarea reglajelor","Adjustment evaluation and learning")));
       for(const e of s.adjustment_effects||[])body.append(this.node("p",(e.room||e.zone)+" · "+({improved:this.t("Echilibru îmbunătățit","Improved balance"),worsened:this.t("Echilibru agravat","Worsened balance"),overshot:this.t("Reglaj excesiv","Overshot"),inconclusive:this.t("Neconcludent","Inconclusive")}[e.outcome]||this.t("Necunoscut","Unknown"))+" · "+(e.saved_review?this.t("Evaluare salvată","Saved review"):this.t("Necesită confirmare","Needs confirmation"))));
       body.append(this.node("h3",this.t("Recomandări distincte","Distinct recommendations")));
@@ -1454,6 +1455,31 @@ class IrpatEfficiencyPanel extends HTMLElement {
     if(v.ahs_thresholds_differ)d.append(this.node("p",this.t("T4HMIN și T4_AHS_ON diferă. Verifică dacă acesta este regimul hibrid intenționat; pragurile nu dovedesc pornirea centralei.","T4HMIN and T4_AHS_ON differ. Review intended hybrid strategy; thresholds do not prove boiler activation."),"muted"));
     for(const s of v.sources||[]){const link=this.node("a",s.title);link.href=s.url;link.target="_blank";link.rel="noopener noreferrer";d.append(link);}
     parent.append(d);
+  }
+
+  roomPhysicsDetails(parent,data) {
+    if(!data?.length)return;
+    const fmt=v=>Number.isFinite(v)?v.toFixed(2):"—";
+    parent.append(this.node("h3",this.t("Inerție și bilanț termic fizic · experimental","Thermal mass and physical balance · experimental")));
+    for(const r of data){
+      const inv=r.inventory, o=r.last_observation;
+      const d=this.node("details",undefined,"journal-record");d.append(this.node("summary",r.room+" · "+this.t("date la ","data at ")+new Date(r.last_hour*1000).toLocaleString()));
+      const names={air:this.t("Aer","Air"),screed:this.t("Șapă","Screed"),wall:this.t("Pereți","Walls")};
+      for(const [k,v] of Object.entries(inv.capacity_wh_k||{}))d.append(this.node("p",names[k]+": "+fmt(v/1000)+" kWh/K"));
+      d.append(this.node("p",this.t("Capacitate declarată totală aer + șapă + pereți: ","Declared air + screed + wall storage: ")+fmt(inv.declared_storage_wh_k==null?null:inv.declared_storage_wh_k/1000)+" kWh/K"));
+      d.append(this.node("small",this.t("Capacitate pentru încălzirea uniformă a maselor declarate, nu inerție efectivă măsurată.","Uniform heating storage of declared masses, not measured effective inertia."),"muted"));
+      d.append(this.node("p",this.t("Conductanță exterior / sol: ","Outdoor / ground conductance: ")+fmt(inv.outdoor_h_w_k)+" / "+fmt(inv.ground_h_w_k)+" W/K · "+this.t("pierdere calculată ","calculated loss ")+fmt(o.declared_loss_w)+" W"));
+      d.append(this.node("p",this.t("R finisaj / șapă integrală: ","Finish / full screed R: ")+fmt(inv.finish_r_m2k_w)+" / "+fmt(inv.screed_r_m2k_w)+" m²K/W · "+inv.circuit_count+this.t(" circuite · lungime "," circuits · length ")+fmt(inv.pipe_length_m)+" m"));
+      if(Number.isFinite(o.allocated_heat_w))d.append(this.node("p",this.t("Aport estimat prin proporția debitului manual: ","Estimated heat by manual flow share: ")+fmt(o.allocated_heat_w)+" W · "+fmt(o.manual_flow_lmin)+" L/min · "+new Date(o.snapshot_at*1000).toLocaleString()));
+      else d.append(this.node("small",this.t("Aport neestimat: necesită debite manuale complete și recente, debit sursă compatibil, proprietăți agent și încălzire izolată confirmată.","Heat not estimated: requires recent complete manual flows, compatible source flow, fluid properties and confirmed isolated heating."),"muted"));
+      if(r.natural_decay)d.append(this.node("p",this.t("Răcire naturală observată: ","Observed natural cooling: ")+fmt(r.natural_decay.apparent_time_h)+" h · n="+r.natural_decay.count+this.t(" · indicator aparent, nu constantă fizică"," · apparent indicator, not physical constant")));
+      for(const m of r.models||[]){
+        d.append(this.node("p",m.eligible_examples+this.t(" exemple eligibile · "," eligible examples · ")+({collecting:this.t("Colectare","Collecting"),not_validated:this.t("Nevalidat","Not validated"),holdout_passed:this.t("Test temporal trecut","Temporal test passed")}[m.status]||m.status)));
+        if(Number.isFinite(m.test_mae_c))d.append(this.node("small","MAE "+fmt(m.test_mae_c)+" °C · "+this.t("persistență ","persistence ")+fmt(m.persistence_mae_c)+" °C · n="+m.test_count,"muted"));
+        if(Number.isFinite(m.conditional_next_hour_c))d.append(this.node("p",this.t("Estimare orară condiționată: ","Conditional hourly estimate: ")+fmt(m.conditional_next_hour_c)+" °C"));
+      }
+      parent.append(d);
+    }
   }
 
   roomModelDetails(parent,data) {
@@ -1757,6 +1783,28 @@ class IrpatEfficiencyPanel extends HTMLElement {
     this.setupBusy=false; this.render();
   }
 
+  roomPhysicsForm(room) {
+    const box=this.node("details",undefined,"setup-item");box.append(this.node("summary",this.t("Construcție, inerție și pierderi (opțional)","Construction, thermal mass and losses (optional)")));
+    const p=room.room_physics||{}, fields={};
+    const form=this.setupForm(box,this.t("Salvează modelul fizic","Save physical model"),()=>this.setupAction("room_physics",{id:room.id,fields:Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==="checkbox"?v.checked:v.value.trim()===""?null:Number(v.value)]))}));
+    const groups=[
+      ["Geometrie","Geometry",[["height_m","Înălțime (m)","Height (m)"],["heated_floor_m2","Suprafață IPAT (m²)","Heated floor area (m²)"]]],
+      ["Șapă","Screed",[["screed_cm","Grosime (cm)","Thickness (cm)"],["screed_density","Densitate (kg/m³)","Density (kg/m³)"],["screed_cp","Căldură specifică (J/kgK)","Specific heat (J/kgK)"],["screed_lambda","Conductivitate (W/mK)","Conductivity (W/mK)"],["finish_r_m2k_w","Rezistența finisajului (m²K/W)","Finish resistance (m²K/W)"]]],
+      ["Pereți","Walls",[["wall_mass_area_m2","Suprafață masă pereți alocată camerei, fără dublare (m²)","Wall mass area assigned to room, no double count (m²)"],["wall_external_area_m2","Pereți exteriori net, fără goluri (m²)","Net exterior walls (m²)"],["wall_cm","Grosime zidărie (cm)","Masonry thickness (cm)"],["wall_density","Densitate (kg/m³)","Density (kg/m³)"],["wall_cp","Căldură specifică (J/kgK)","Specific heat (J/kgK)"],["wall_lambda","Conductivitate (W/mK)","Conductivity (W/mK)"],["wall_insulation_cm","Izolație pereți (cm)","Wall insulation (cm)"],["wall_insulation_lambda","Conductivitate izolație (W/mK)","Insulation conductivity (W/mK)"]]],
+      ["Anvelopă și ventilare","Envelope and ventilation",[["ceiling_area_m2","Tavan spre exterior echivalent (m²)","Outdoor-equivalent ceiling area (m²)"],["ceiling_u","U tavan echivalent (W/m²K)","Ceiling equivalent U (W/m²K)"],["window_area_m2","Geamuri și uși exterioare (m²)","External windows and doors (m²)"],["window_u","U mediu geamuri/uși (W/m²K)","Mean windows/doors U (W/m²K)"],["ground_area_m2","Pardoseală spre sol (m²)","Ground floor area (m²)"],["ground_u","U pardoseală spre sol (W/m²K)","Ground floor U (W/m²K)"],["ground_temperature_c","Temperatură echivalentă sol (°C)","Equivalent ground temperature (°C)"],["air_changes_h","Schimburi de aer (1/h)","Air changes (1/h)"],["other_outdoor_h_w_k","Alte pierderi/punți termice (W/K)","Other losses/thermal bridges (W/K)"]]]
+    ];
+    for(const [ro,en,items] of groups){form.form.append(this.node("h4",this.t(ro,en)));for(const [k,a,b] of items){fields[k]=this.setupField(form.form,this.t(a,b),"number",p[k]??"");fields[k].step="any";}}
+    for(const [label,vals,url] of [[this.t("Referință șapă ciment","Cement screed reference"),{screed_density:2000,screed_cp:840,screed_lambda:1.4},"https://doi.org/10.3390/su132413531"],[this.t("Referință cărămidă plină","Solid brick reference"),{wall_density:1800,wall_cp:880,wall_lambda:.77},"https://www.mdpi.com/1996-1073/16/23/7698"]]){
+      const button=this.node("button",label);button.type="button";button.addEventListener("click",()=>{for(const [k,v] of Object.entries(vals))fields[k].value=String(v);});
+      const a=this.node("a",this.t("Sursă","Source"));a.href=url;a.target="_blank";a.rel="noopener noreferrer";form.form.append(button,a);
+    }
+    for(const [k,ro,en] of [["envelope_confirmed","Confirm anvelopa completă și temperaturile echivalente","I confirm complete envelope and equivalent temperatures"],["allocation_confirmed","Accept estimarea aportului proporțional cu debitele manuale (ΔT similar, distribuție neschimbată)","I accept heat allocation by manual flow share (similar delta-T, unchanged distribution)"]]){
+      const label=this.node("label");const input=this.node("input");input.type="checkbox";input.checked=p[k]===true;fields[k]=input;label.append(input,this.node("span",this.t(ro,en)));form.form.append(label);
+    }
+    form.form.append(this.node("small",this.t("Gol = necunoscut; 0 numai unde componenta lipsește. Referințele materiale sunt orientative. Schimbarea configurației începe o nouă perioadă de învățare. Nu se modifică echipamentele.","Blank = unknown; zero only for absent components. Material references are illustrative. Configuration changes start a new learning epoch. No equipment changes."),"muted"));
+    form.finish();return box;
+  }
+
   buildingDetailsForm(topology) {
     const box=this.node("details",undefined,"setup-item");box.append(this.node("summary",this.t("Construcție și izolație (opțional)","Building and insulation (optional)")));
     const current=topology.building_details||{}, fields={};
@@ -1978,6 +2026,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
         const heat=this.setupField(f.form,this.t("Temperatură dorită iarna (°C)","Desired winter temperature (°C)"),"number",room.heating_target_c);
         const cool=this.setupField(f.form,this.t("Temperatură dorită vara (°C)","Desired summer temperature (°C)"),"number",room.cooling_target_c);
         f.finish();
+        row.append(this.roomPhysicsForm(room));
         const cf=this.setupForm(row,this.t("Salvează toleranța","Save tolerance"),()=>this.setupAction("comfort_tolerance",{id:room.id,value:Number(tol.value)}));
         const tol=this.setupField(cf.form,this.t("Toleranță confort ± °C","Comfort tolerance ± °C"),"number",room.comfort_tolerance_c??.3);tol.min=.1;tol.max=2;tol.step=.1;tol.required=true;cf.form.append(this.node("small",this.t("Pentru afișarea confortului; pragurile algoritmului hidraulic rămân neschimbate.","For comfort display; hydraulic algorithm thresholds remain unchanged."),"muted"));cf.finish();
         const mfCond=this.setupForm(row,this.t("Salvează marja anti-condens","Save condensation margin"),()=>this.setupAction("condensation_margin",{id:room.id,value:Number(cm.value)}));

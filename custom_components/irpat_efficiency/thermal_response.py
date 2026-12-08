@@ -7,6 +7,7 @@ from math import isfinite
 from statistics import median, mean
 from .equipment_reference import heating_flow_review, controller_context
 from .capacity_reference import capacity_at
+from .calculations import thermal_power_w
 
 HOUR=3600
 SLOT=300
@@ -83,6 +84,9 @@ def observed_hour(topology,rows,start,*,changed=False):
     daylight=[rows.get(str(t),{}).get("daylight") if capture_time(rows.get(str(t),{}),t) is not None else None for t in slots]
     result["daylight"]=daylight[0] if daylight[0] in ("day","night") and all(v==daylight[0] for v in daylight) else None
     for sid,source in sources.items():
+        powers=[thermal_power_w(v["flow_m3h"],v["supply_c"],v["return_c"],source.get("density_kg_m3"),source.get("cp_j_kgk")) for v in matched[sid]]
+        if len(powers)==EXPECTED and all(finite(v) and v>0 for v in powers):
+            result["sources"][sid]["aligned_calculated_heat_w"]=mean(powers)
         # Keep actuator telemetry separate from a proven cause. Requested and actual
         # frequency, target and actual supply must be fresh and time-aligned.
         comparisons={"target_supply_gap_c":[],"frequency_gap_hz":[],"pump_pwm_pct":[]}

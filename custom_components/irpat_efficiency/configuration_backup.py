@@ -5,6 +5,7 @@ from copy import deepcopy
 from math import isfinite
 
 from .building_details import configure_building
+from .room_physics import configure_room
 from .topology import COLLECTIONS
 from .topology_edit import edit_item
 
@@ -12,7 +13,7 @@ FORMAT = "thermelyvo.configuration"
 MAX_BYTES = 256 * 1024
 FIELDS = {k: {"name"} for k in COLLECTIONS}
 FIELDS["rooms"].update(("area_m2", "heating_target_c", "cooling_target_c",
-                        "comfort_tolerance_c", "condensation_margin_c"))
+                        "comfort_tolerance_c", "condensation_margin_c", "room_physics"))
 FIELDS["bindings"].add("offset_c")
 FIELDS["circuits"].add("length_m")
 FIELDS["sources"].update(("tariff", "currency"))
@@ -90,6 +91,9 @@ def prepare(current, content, entry_id, generation, revision):
                     item[key]=new[key]
                 else:
                     raise ValueError("invalid_backup_number")
+            if group=="rooms":
+                result=configure_room(result,old["id"],new.get("room_physics",{}))
+                item=next(r for r in result[group] if r["id"]==old["id"])
             if group=="sources":
                 tariff,currency=new.get("tariff"),new.get("currency")
                 if tariff is not None and (not _numeric(tariff,0,100000) or

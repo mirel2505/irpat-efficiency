@@ -20,6 +20,7 @@ from .capacity_reference import configure_capacity
 from .operation_mode import configure_mode, MODES
 from .accounting_meter import configure_raw_meter, meter_unit
 from .building_details import configure_building
+from .room_physics import configure_room
 
 
 def revision(entry):
@@ -97,6 +98,8 @@ def _room_fields(payload):
 def apply_action(hass, topology, action, p):
     """Apply a single confirmed action; no service calls or registry writes."""
     data = deepcopy(topology)
+    if action == "room_physics":
+        return configure_room(data,p["id"],p["fields"])
     if action == "building_details":
         return configure_building(data, p)
     if action == "import":

@@ -7,6 +7,7 @@ from copy import deepcopy
 from .temperature import comfort_tolerance
 from .thermal_response import observed_hour, response_summary
 from .room_model import analyze as analyze_room_model
+from .room_physics import hourly_context, summarize as summarize_physics
 
 HOUR=3600
 SLOT=300
@@ -98,12 +99,15 @@ def make_report(topology,epoch,start,samples,journal,advice,*,configuration_chan
                       for rid,v in a.get("rooms",{}).items()},
              "adjustment_effect":{k:deepcopy(v) for k,v in a.get("adjustment_effect",{}).items()
                   if k in ("status","snapshot_id","outcome","room_id","circuit_id","before_error_c","after_error_c","before_relative_error_c","after_relative_error_c","saved_review")}}
+    observation=observed_hour(topology,samples,start,changed=configuration_changed)
+    hydraulics=hydraulic_snapshot(topology,journal,start,end)
     return {"start":start,"end":end,"epoch":epoch,"sample_count":len(rows),"expected":12,
-            "thermal_observation":observed_hour(topology,samples,start,changed=configuration_changed),
+            "thermal_observation":observation,
+            "room_physics":hourly_context(topology,observation,hydraulics,start) if not configuration_changed else {},
             "configuration_changed":configuration_changed,"rooms":rooms,
             "outdoor":stats([x["rooms"].get("__outdoor__") for x in rows]),
             "telemetry":telemetry,"source_modes":modes,"source_metrics":metrics,
-            "hydraulics":hydraulic_snapshot(topology,journal,start,end),"diagnostics":diagnostics,
+            "hydraulics":hydraulics,"diagnostics":diagnostics,
             "advisory_only":True}
 
 def append_report(reports,report):
@@ -184,7 +188,8 @@ def summary(reports,now):
                      "adjustment_effects":list(effects.values()),
                      "manual_events":sum(len(m["events"]) for r in rows for m in r["hydraulics"].values()),
                      "thermal_response":response_summary(rows),
-                     "room_model":analyze_room_model(rows,now)}
+                     "room_model":analyze_room_model(rows,now),
+                     "room_physics":summarize_physics(rows,now)}
     return result
 
 
