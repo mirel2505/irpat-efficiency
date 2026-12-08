@@ -48,6 +48,7 @@ FIELDS={
     "T4HMAX":(-60,45),"t_T4_FRESH_H":(0,24),"dTSH":(0,30),
     "emitter_type":(0,2),"water_control":(0,1),"room_control":(0,1),
     "external_thermostat":(0,3),"declared_curve":(1,9),"curve_regime":(0,1),
+    "circulator_pwm1_verified":(0,1),
 }
 
 def finite(v):
@@ -74,7 +75,7 @@ def configure_equipment(topology,source_id,profile,settings=None):
         raise ValueError("invalid_equipment_profile")
     if any(not finite(v) or not FIELDS[k][0]<=v<=FIELDS[k][1] for k,v in settings.items()):
         raise ValueError("invalid_equipment_profile")
-    if any(k in settings and type(settings[k]) is not int for k in ("emitter_type","water_control","room_control","external_thermostat","declared_curve","curve_regime")):
+    if any(k in settings and type(settings[k]) is not int for k in ("emitter_type","water_control","room_control","external_thermostat","declared_curve","curve_regime","circulator_pwm1_verified")):
         raise ValueError("invalid_equipment_profile")
     if all(k in settings for k in ("T4H1","T4H2")) and settings["T4H1"]>=settings["T4H2"]:
         raise ValueError("invalid_curve_reference")
@@ -96,6 +97,12 @@ def reference(source):
     data["ahs_thresholds_differ"]=finite(a) and finite(b) and abs(a-b)>1e-9
     data["curve_table_source"]="https://www.sibotherm.com/curbe-adaptare-meteo-incalzire-pompa-de-caldura-hyundai-r32/"
     data["curve_table_range_c"]=[-20,20]
+    if settings.get("circulator_pwm1_verified")==1:
+        data["circulator_reference"]={"model":"SHIMGE APM25-9-130 PWM1","head_max_m":9,
+            "documented_pwm_points_pct":[5,13,18,24,30,37,45,54,67],
+            "polarity":"lower_duty_higher_curve",
+            "source":"https://kaisai.com/files/page_files/492/instrukcja-instalacyjno-serwisowa-khy-290-ehv6.pdf#page=24",
+            "advisory_only":True}
     table=source.get("capacity_reference")
     if table:
         data["capacity_reference_info"]={"model":table["model"],"source":table["source"],

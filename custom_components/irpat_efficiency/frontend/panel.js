@@ -1448,6 +1448,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
     d.append(this.node("small",this.t("Puncte nominale, nu limite simultane și nu ținte de funcționare. COP real depinde de condiții, putere și agent termic.","Rated points, not simultaneous limits or operating targets. Actual COP depends on conditions, load and fluid."),"muted"));
     const curveLink=this.node("a",this.t("Tabele curbe meteo 1–8","Weather curve tables 1–8"));curveLink.href=v.curve_table_source;curveLink.target="_blank";curveLink.rel="noopener noreferrer";d.append(curveLink);
     if(v.capacity_reference_info){const q=v.capacity_reference_info;d.append(this.node("p",q.model+" · "+q.points+this.t(" puncte de capacitate importate"," imported capacity points")+" · "+q.source));}
+    if(v.circulator_reference){const p=v.circulator_reference;d.append(this.node("p",p.model+" · Hmax "+p.head_max_m+" m · "+this.t("PWM mai mic: curbă hidraulică mai înaltă; nu reprezintă RPM sau presiunea reală.","Lower duty: higher hydraulic curve; not RPM or actual pressure.")));const a=this.node("a",this.t("Curbele circulatorului, pagina 24","Circulator curves, page 24"));a.href=p.source;a.target="_blank";a.rel="noopener noreferrer";d.append(a);}
     const values=Object.entries(v.controller_reference||{});
     if(values.length)d.append(this.node("p",this.t("Setări declarate manual (nu citire din echipament): ","Manually declared settings (not device readback): ")+values.map(([k,n])=>k+"="+n).join(" · ")));
     if(v.ahs_thresholds_differ)d.append(this.node("p",this.t("T4HMIN și T4_AHS_ON diferă. Verifică dacă acesta este regimul hibrid intenționat; pragurile nu dovedesc pornirea centralei.","T4HMIN and T4_AHS_ON differ. Review intended hybrid strategy; thresholds do not prove boiler activation."),"muted"));
@@ -1497,6 +1498,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       const aux=c?.auxiliary_request_samples;
       if(aux&&(aux.requested||aux.not_requested))parent.append(this.node("small",this.t("Cerere AHS / fără cerere: ","AHS requested / not requested: ")+(aux.requested||0)+"/"+(aux.not_requested||0)+this.t(" · nu confirmă funcționarea sursei auxiliare."," · does not confirm auxiliary source operation."),"muted"));
       if(c?.heating?.pump_pwm_pct)parent.append(this.node("small",this.t("PWM este semnal raportat, nu turație calculată. Sensul și curba depind de circulator.","PWM is a reported signal, not calculated speed. Polarity and curve depend on the pump."),"muted"));
+      for(const [k,b] of Object.entries(c?.pwm_flow_bands||{}))parent.append(this.node("small",this.t("PWM raportat ","Reported PWM ")+k+"–"+(Number(k)+10)+"% · "+fmt(b.mean_flow_m3h)+" m³/h · n="+b.count+this.t(" · asociere, nu curbă de pompă măsurată"," · association, not a measured pump curve"),"muted"));
       const q=s.equipment_flow_review;
       if(q)parent.append(this.node("small",q.model+" · "+this.t("Debit publicat ","Published flow ")+q.range_m3h.join("–")+" m³/h · "+this.t("sub / în / peste: ","below / within / above: ")+q.below+"/"+q.within+"/"+q.above+this.t(" eșantioane. Verifică măsurarea, nu modifica automat debitul."," samples. Review measurement; do not adjust flow automatically."),"muted"));
     }
@@ -2065,6 +2067,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
             fields[k]=this.setupField(form.form,k+" · "+this.t(ro,en),"number",source.controller_reference?.[k]??"");fields[k].step="any";
           }
           for(const [k,ro,en,opts] of [
+            ["circulator_pwm1_verified","SHIMGE APM25-9-130 PWM1 și semnal duty PWM confirmate","SHIMGE APM25-9-130 PWM1 and duty signal confirmed",[["0",this.t("Neconfirmate","Unconfirmed")],["1",this.t("Confirmate","Confirmed")]]],
             ["declared_curve","Curba de încălzire declarată","Declared heating curve",Array.from({length:9},(_,i)=>[String(i+1),String(i+1)])],
             ["curve_regime","Regim curbă","Curve regime",[["0",this.t("Joasă","Low")],["1",this.t("Înaltă","High")]]],
             ["emitter_type","Terminale zona 1","Zone 1 emitters",[["0","VCV"],["1",this.t("Calorifere","Radiators")],["2","IPAT"]]],

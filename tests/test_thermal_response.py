@@ -93,3 +93,12 @@ class ResponseTests(unittest.TestCase):
         self.assertEqual(h["heating"]["target_supply_gap_c"]["mean"],1)
         self.assertEqual(h["auxiliary_request_samples"]["requested"],12)
         self.assertEqual(h["heating"]["pump_pwm_pct"]["mean"],40)
+
+    def test_pwm_flow_pairs_exclude_unaligned_flow(self):
+        rows=self.rows()
+        for stamp,row in rows.items():
+            row["telemetry"]["sources:s:pump_pwm"]={"status":"reported","timestamp":int(stamp),"unit":"%","value":35}
+        rows["600"]["telemetry"]["sources:s:flow"]["timestamp"]=0
+        h=observed_hour(self.t,rows,0)["sources"]["s"]["controller_observations"]["pwm_flow_bands"]["30"]
+        self.assertEqual(h["count"],11)
+        self.assertEqual(h["mean_flow_m3h"],1.5)

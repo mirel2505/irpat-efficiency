@@ -87,6 +87,7 @@ def observed_hour(topology,rows,start,*,changed=False):
         # frequency, target and actual supply must be fresh and time-aligned.
         comparisons={"target_supply_gap_c":[],"frequency_gap_hz":[],"pump_pwm_pct":[]}
         aux=Counter()
+        pwm_pairs={}
         for stamp in slots:
             row=rows.get(str(stamp),{})
             at=capture_time(row,stamp)
@@ -102,6 +103,10 @@ def observed_hour(topology,rows,start,*,changed=False):
                 pwm=value(row,sid,"pump_pwm",at,"%")
                 if finite(pwm) and 0<=pwm<=100:
                     comparisons["pump_pwm_pct"].append(pwm)
+                    flow=value(row,sid,"flow",at,"m³/h")
+                    if finite(flow) and flow>0 and abs(sample(row,sid,"pump_pwm")["timestamp"]-sample(row,sid,"flow")["timestamp"])<=300:
+                        band=min(90,int(pwm//10)*10)
+                        pwm_pairs.setdefault(band,[]).append(flow)
             request=sample(row,sid,"auxiliary_heat_request")
             ts=request.get("timestamp")
             if request.get("status")=="reported" and finite(ts) and 0<=at-ts<=900 and type(request.get("value")) is bool:
@@ -120,6 +125,7 @@ def observed_hour(topology,rows,start,*,changed=False):
         result["sources"][sid]["controller_observations"]={
             "heating":{k:{"count":len(v),"mean":mean(v),"min":min(v),"max":max(v)} for k,v in comparisons.items() if v},
             "auxiliary_request_samples":dict(aux),
+            "pwm_flow_bands":{str(k):{"count":len(v),"mean_flow_m3h":mean(v),"min":min(v),"max":max(v)} for k,v in pwm_pairs.items()},
         }
         review=heating_flow_review(source,[v["flow_m3h"] for v in matched[sid]])
         if review is not None:
@@ -192,6 +198,12 @@ def response_summary(reports):
             control=v.get("controller_observations",{})
             observed=entry.setdefault("controller_observations",{"heating":{},"auxiliary_request_samples":Counter()})
             observed["auxiliary_request_samples"].update(control.get("auxiliary_request_samples",{}))
+            for k,x in control.get("pwm_flow_bands",{}).items():
+                b=observed.setdefault("pwm_flow_bands",{}).setdefault(k,{"count":0,"sum":0.0,"min":x["min"],"max":x["max"]})
+                b["count"]+=x["count"]
+                b["sum"]+=x["mean_flow_m3h"]*x["count"]
+                b["min"]=min(b["min"],x["min"])
+                b["max"]=max(b["max"],x["max"])
             for k,x in control.get("heating",{}).items():
                 metric=observed["heating"].setdefault(k,{"count":0,"sum":0.0,"min":x["min"],"max":x["max"]})
                 metric["count"]+=x["count"]
@@ -247,6 +259,8 @@ def response_summary(reports):
         gaps=[b-a for a,b in zip(times,times[1:]) if 0<b-a<=86400]
         v.update(distinct_reports=len(times),observed_gap_count=len(gaps),median_observed_gap_min=median(gaps)/60 if len(gaps)>=5 else None)
     for source in sources.values():
+        for b in source.get("controller_observations",{}).get("pwm_flow_bands",{}).values():
+            b["mean_flow_m3h"]=b.pop("sum")/b["count"]
         for metric in source.get("controller_observations",{}).get("heating",{}).values():
             metric["mean"]=metric.pop("sum")/metric["count"]
     return {"sources":list(sources.values()),"room_responses":list(windows.values()),"sensor_cadence":list(cadence.values()),"advisory_only":True}

@@ -73,3 +73,9 @@ class EquipmentTests(unittest.TestCase):
         self.assertIsNone(controller_context(s,0))
         self.assertIsNone(reference(configure_equipment({"sources":[s]},"b",None)["sources"][0]))
         with self.assertRaises(ValueError): configure_equipment(self.t,"s",BOILER_PROFILE_ID,{})
+
+    def test_circulator_reference_requires_explicit_confirmation(self):
+        self.assertNotIn("circulator_reference",reference(self.selected()))
+        p=reference(self.selected({"circulator_pwm1_verified":1}))["circulator_reference"]
+        self.assertEqual(p["polarity"],"lower_duty_higher_curve")
+        with self.assertRaises(ValueError): self.selected({"circulator_pwm1_verified":2})
