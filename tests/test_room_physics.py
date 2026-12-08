@@ -87,6 +87,8 @@ class RoomPhysicsTests(unittest.TestCase):
         self.assertAlmostEqual(m["test_mae_c"],0,places=7)
         self.assertEqual(m["effective_storage_fraction_candidate"],.2)
         self.assertEqual(m["loss_multiplier_candidate"],1)
+        self.assertGreater(m["calibrated_reference"]["effective_storage_wh_k"],0)
+        self.assertGreater(m["calibrated_reference"]["apparent_model_time_h"],0)
     def test_suspect_latest_never_forecast(self):
         rows,now=self.model_series()
         rows[-1]["diagnostics"]={"z":{"sensor_quality":{"r":{}}}}

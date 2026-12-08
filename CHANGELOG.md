@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.4 — Construcție și inerție termică pe camere (2026-12-08)
+
+Candidat experimental. Configurare opțională pe cameră a geometriei, șapei, zidăriei, izolației, finisajelor, tâmplăriei și ventilației. Inventar de capacitate termică a maselor declarate și bilanț aproximativ al anvelopei, nu calcul certificat. Model fizic 1R1C calibrat și validat cronologic; aportul individual poate fi estimat numai cu proprietăți agent, încălzire izolată și debite manuale complete, recente și comparabile, cu ipoteze acceptate explicit. Indicator de răcire naturală și scări teoretice de difuzie; nu confunda cu inerția fizică măsurată. Predicții condiționate de date și validare, fără comenzi. Jurnalul se păstrează; sintezele se calculează în executor. Backup înainte de actualizare. Publicare doar după aprobare și CI pe main. [Detalii RC4](docs/RC4_DEVELOPMENT.md).
+
 ## 0.1.0-rc.3 — Documented equipment and thermal learning (2026-12-08)
 
 Experimental candidate: synchronized operating-state observations, sensor report cadence, Hyundai low/high heating curves 1–8 and declared curve 9, optional local capacity-grid import, documented AHS/controller references, optional SHIMGE PWM1 reference and paired PWM/flow observations, exact-model Ariston G20 reference (not LPG), per-room lag selection and independently tested conditional one-hour predictions, daylight associations. No equipment writes, automatic tuning, PV, or field certification. No prediction without eligible new observations and temporal validation. Restricted engineering tables must be imported locally by the owner; they are not shipped. Backup before update; retain existing integration and journal. Publication requires owner approval and all three CI suites on main. [Technical notes](docs/RC3_DEVELOPMENT.md).

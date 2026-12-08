@@ -1478,6 +1478,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       for(const m of r.models||[]){
         d.append(this.node("p",m.eligible_examples+this.t(" exemple eligibile · "," eligible examples · ")+({collecting:this.t("Colectare","Collecting"),not_validated:this.t("Nevalidat","Not validated"),out_of_domain:this.t("În afara domeniului învățat","Outside training domain"),holdout_passed:this.t("Test temporal trecut","Temporal test passed")}[m.status]||m.status)));
         if(Number.isFinite(m.test_mae_c))d.append(this.node("small","MAE "+fmt(m.test_mae_c)+" °C · "+this.t("persistență ","persistence ")+fmt(m.persistence_mae_c)+" °C · "+this.t("tendință ","trend ")+fmt(m.trend_mae_c)+" °C · n="+m.test_count,"muted"));
+        if(m.calibrated_reference){const q=m.calibrated_reference;d.append(this.node("p",this.t("Model calibrat: capacitate efectivă ","Calibrated model: effective storage ")+fmt(q.effective_storage_wh_k/1000)+" kWh/K · "+this.t("conductanță ","conductance ")+fmt(q.effective_loss_w_k)+" W/K · "+this.t("scară aparentă ","apparent time scale ")+fmt(q.apparent_model_time_h)+" h"));d.append(this.node("small",this.t("Parametri ajustați pe date, nu măsurarea directă a materialelor sau pierderilor.","Data-fitted parameters, not direct measurements of materials or losses."),"muted"));}
         if(Number.isFinite(m.conditional_next_hour_c))d.append(this.node("p",this.t("Estimare orară condiționată: ","Conditional hourly estimate: ")+fmt(m.conditional_next_hour_c)+" °C"));
       }
       parent.append(d);

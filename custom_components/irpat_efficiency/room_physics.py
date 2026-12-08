@@ -356,6 +356,12 @@ def summarize(reports,now):
             m.update(test_mae_c=mae,persistence_mae_c=persistence,trend_mae_c=trend_mae,test_count=len(test),
                      effective_storage_fraction_candidate=f,loss_multiplier_candidate=l,
                      status="holdout_passed" if baseline>.02 and mae<=.3 and mae<=.9*baseline else "not_validated")
+            if m["status"]=="holdout_passed":
+                inv=train[0][0]["inventory"]
+                cap=inv["capacity_wh_k"]["air"]+f*inv["known_solid_storage_wh_k"]
+                loss=l*(inv["outdoor_h_w_k"]+inv["ground_h_w_k"])
+                m["calibrated_reference"]={"effective_storage_wh_k":cap,"effective_loss_w_k":loss,
+                    "apparent_model_time_h":cap/loss if loss>0 else None,"basis":"conditional_fitted_model_not_measured"}
             if m["status"]=="holdout_passed" and at==int(now)//HOUR*HOUR-HOUR and v.get("status")=="estimated_room_heat" and v.get("source_id")==sid and finite(v.get("declared_loss_w")):
                 # Refuse extrapolation beyond training heat and indoor/outdoor ranges.
                 if (epoch,rid) in last and last[(epoch,rid)][0]==at and in_domain(v):
