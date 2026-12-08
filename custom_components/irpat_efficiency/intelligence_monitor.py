@@ -9,6 +9,7 @@ from .intelligence import HOUR,SLOT,RETENTION,append_report,make_report,summary,
 from .hybrid_evidence import read_modes
 from .telemetry_reader import read_telemetry
 from .live_diagnostics import live_diagnostics
+from .adaptive_evidence import NUMERIC_ROLES
 
 class IntelligenceMonitor:
     def __init__(self,hass,entry):
@@ -79,6 +80,7 @@ class IntelligenceMonitor:
             self.topology=deepcopy(topology)
             self.pending={}
         telemetry=read_telemetry(self.hass,topology)
+        slow_telemetry=read_telemetry(self.hass,topology,max_age=7200)
         modes=read_modes(self.hass,topology,dt_util.utcnow().timestamp())
         captured_at=dt_util.utcnow().timestamp()
         sun=self.hass.states.get("sun.sun")
@@ -106,6 +108,8 @@ class IntelligenceMonitor:
             "room_report_times":report_times,
             "telemetry":{":".join(s[k] for k in ("group","owner_id","role")):
                 {k:s.get(k) for k in ("value","unit","status","timestamp")} for s in telemetry},
+            "slow_telemetry":{":".join(s[k] for k in ("group","owner_id","role")):
+                {k:s.get(k) for k in ("entity_id","value","unit","status","timestamp")} for s in slow_telemetry if s["role"] in NUMERIC_ROLES},
             "modes":modes,
             "metrics":live_diagnostics(topology,telemetry,rooms,stamp)["sources"]}
         try:

@@ -1404,6 +1404,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       this.thermalResponseDetails(body,s.thermal_response);
       this.roomModelDetails(body,s.room_model);
       this.roomPhysicsDetails(body,s.room_physics);
+      this.adaptiveEvidenceDetails(body,s.adaptive_evidence);
       body.append(this.node("h3",this.t("Evaluarea și învățarea reglajelor","Adjustment evaluation and learning")));
       for(const e of s.adjustment_effects||[])body.append(this.node("p",(e.room||e.zone)+" · "+({improved:this.t("Echilibru îmbunătățit","Improved balance"),worsened:this.t("Echilibru agravat","Worsened balance"),overshot:this.t("Reglaj excesiv","Overshot"),inconclusive:this.t("Neconcludent","Inconclusive")}[e.outcome]||this.t("Necunoscut","Unknown"))+" · "+(e.saved_review?this.t("Evaluare salvată","Saved review"):this.t("Necesită confirmare","Needs confirmation"))));
       body.append(this.node("h3",this.t("Recomandări distincte","Distinct recommendations")));
@@ -1455,6 +1456,21 @@ class IrpatEfficiencyPanel extends HTMLElement {
     if(v.ahs_thresholds_differ)d.append(this.node("p",this.t("T4HMIN și T4_AHS_ON diferă. Verifică dacă acesta este regimul hibrid intenționat; pragurile nu dovedesc pornirea centralei.","T4HMIN and T4_AHS_ON differ. Review intended hybrid strategy; thresholds do not prove boiler activation."),"muted"));
     for(const s of v.sources||[]){const link=this.node("a",s.title);link.href=s.url;link.target="_blank";link.rel="noopener noreferrer";d.append(link);}
     parent.append(d);
+  }
+
+  adaptiveEvidenceDetails(parent,data) {
+    if(!data)return;
+    const fmt=v=>Number.isFinite(v)?v.toFixed(2):"—";
+    const box=this.node("details",undefined,"journal-record");
+    box.append(this.node("summary",this.t("Ritm senzori și distribuție estimată · RC5","Sensor cadence and estimated distribution · RC5")));
+    box.append(this.node("small",this.t("Raportări distincte HA, prag adaptiv pentru analiză descriptivă. Nu relaxează validarea puterii, degivrării sau echilibrării.","Distinct HA reports, adaptive descriptive review age. Does not relax power, defrost or balancing validation."),"muted"));
+    for(const v of data.cadence||[])box.append(this.node("p",v.entity_id+" · "+v.distinct_reports+this.t(" raportări · mediană "," reports · median ")+fmt(v.median_gap_s==null?null:v.median_gap_s/60)+" min · "+this.t("prag orientativ ","review age ")+fmt(v.review_age_s/60)+" min · "+(v.within_review_age?this.t("în interval","within age"):this.t("vechi","aged"))));
+    for(const v of data.distribution||[]){
+      box.append(this.node("p",v.profiles+this.t(" profile manuale comparabile · vechime "," comparable manual profiles · age ")+fmt(v.age_h)+" h"));
+      for(const [id,q] of Object.entries(v.rooms||{}))box.append(this.node("small",(data.room_names?.[id]||id)+" · "+fmt(q.estimated_lmin)+" L/min · "+this.t("amplitudine istorică ","historical spread ")+fmt(q.share_spread_lmin)+" L/min","muted"));
+    }
+    box.append(this.node("small",this.t("Distribuție condiționată de reglaje neschimbate; amplitudinea istorică nu este interval de încredere. Fără comenzi.","Distribution conditional on unchanged settings; historical spread is not a confidence interval. No commands."),"muted"));
+    parent.append(box);
   }
 
   roomPhysicsDetails(parent,data) {

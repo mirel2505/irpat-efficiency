@@ -1,0 +1,5 @@
+# RC5 development
+Starting point RC4 `66656f8e061be26698196e3f973c2a6ae7bb1248`. Owner approves implementation and CI-gated release. No equipment control, PV, or private household data in public code.
+
+## Evidence adaptation
+Separate slow numeric reports (up to 2h, exact timestamps) from strict telemetry. Deduplicate per entity/role/epoch; estimate report cadence after six gaps, 90th percentile ×1.5 bounded 15–120 min. Review only: no power/defrost/isolation or balance gate change; HA report cadence is not physical sampling cadence. No future report or retrospective fabrication. Flow distribution scenario from >=2 complete synchronized manual observations after last adjustment in preceding 30 days, same manual/open circuits, confirmed isolated source, source totals within 15%, current source flow within observed band ±10%, share spread <=5 percentage points. No reuse after incomplete latest batch; not a confidence interval or actual measurement. Does not replace RC4 48h learning gate. 

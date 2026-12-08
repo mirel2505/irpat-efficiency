@@ -8,6 +8,7 @@ from .temperature import comfort_tolerance
 from .thermal_response import observed_hour, response_summary
 from .room_model import analyze as analyze_room_model
 from .room_physics import hourly_context, summarize as summarize_physics
+from .adaptive_evidence import hourly_reports, flow_distribution, summarize as summarize_adaptive
 
 HOUR=3600
 SLOT=300
@@ -103,6 +104,8 @@ def make_report(topology,epoch,start,samples,journal,advice,*,configuration_chan
     hydraulics=hydraulic_snapshot(topology,journal,start,end)
     return {"start":start,"end":end,"epoch":epoch,"sample_count":len(rows),"expected":12,
             "thermal_observation":observation,
+            "adaptive_reports":hourly_reports(samples,start) if not configuration_changed else {},
+            "adaptive_distribution":flow_distribution(topology,journal,observation,start) if not configuration_changed else {},
             "room_physics":hourly_context(topology,observation,hydraulics,start) if not configuration_changed else {},
             "configuration_changed":configuration_changed,"rooms":rooms,
             "outdoor":stats([x["rooms"].get("__outdoor__") for x in rows]),
@@ -189,7 +192,8 @@ def summary(reports,now):
                      "manual_events":sum(len(m["events"]) for r in rows for m in r["hydraulics"].values()),
                      "thermal_response":response_summary(rows),
                      "room_model":analyze_room_model(rows,now),
-                     "room_physics":summarize_physics(rows,now)}
+                     "room_physics":summarize_physics(rows,now),
+                     "adaptive_evidence":summarize_adaptive(rows)}
     return result
 
 
