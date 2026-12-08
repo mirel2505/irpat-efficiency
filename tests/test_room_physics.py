@@ -104,3 +104,15 @@ class RoomPhysicsTests(unittest.TestCase):
         result=summarize(rows,start+14*3600)[0]["natural_decay"]
         self.assertEqual(result["basis"],"observed_after_six_hours_off_not_physical_tau")
         self.assertEqual(result["count"],8)
+
+    def test_layer_resistance_no_ground_u_inference(self):
+        p={**self.p,"ceiling_insulation_cm":10,"ceiling_insulation_lambda":.04,"ceiling_other_r_m2k_w":.2,
+           "floor_insulation_cm":5,"floor_insulation_lambda":.035,"finish_cm":1,"finish_lambda":.2}
+        p.pop("ceiling_u");p.pop("ground_u");p.pop("finish_r_m2k_w")
+        t=configure_room(self.t,"r",p);q=inventory(t,t["rooms"][0])
+        self.assertAlmostEqual(q["ceiling_u"],1/2.7)
+        self.assertAlmostEqual(q["floor_insulation_r_m2k_w"],.05/.035)
+        self.assertAlmostEqual(q["finish_r_m2k_w"],.05)
+        self.assertGreater(q["screed_diffusion_scale_h"],0)
+        self.assertIsNone(q["ground_h_w_k"])
+        self.assertFalse(q["complete_envelope"])

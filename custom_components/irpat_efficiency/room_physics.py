@@ -16,7 +16,11 @@ FIELDS={
     "wall_mass_area_m2":(0,10000),"wall_external_area_m2":(0,10000),
     "wall_cm":(.1,200),"wall_density":(1,5000),"wall_cp":(1,10000),"wall_lambda":(.005,100),
     "wall_insulation_cm":(0,200),"wall_insulation_lambda":(.005,10),
-    "finish_r_m2k_w":(0,5),"ceiling_area_m2":(0,10000),"ceiling_u":(.01,20),
+    "finish_r_m2k_w":(0,5),"finish_cm":(0,30),"finish_lambda":(.005,100),
+    "ceiling_area_m2":(0,10000),"ceiling_u":(.01,20),
+    "ceiling_insulation_cm":(0,200),"ceiling_insulation_lambda":(.005,10),
+    "ceiling_other_r_m2k_w":(.01,100),
+    "floor_insulation_cm":(0,200),"floor_insulation_lambda":(.005,10),
     "window_area_m2":(0,10000),"window_u":(.01,20),
     "ground_area_m2":(0,10000),"ground_u":(.01,20),"ground_temperature_c":(-20,40),
     "air_changes_h":(0,20),"other_outdoor_h_w_k":(0,100000),
@@ -89,11 +93,25 @@ def inventory(topology,room):
         if p["wall_insulation_cm"]:
             r+=p["wall_insulation_cm"]/100/p["wall_insulation_lambda"]
         conductance["wall"]=p["wall_external_area_m2"]/r
+    def layer_r(prefix):
+        if get(prefix+"_cm") and p[prefix+"_cm"]==0:
+            return 0.
+        if get(prefix+"_cm",prefix+"_lambda"):
+            return p[prefix+"_cm"]/100/p[prefix+"_lambda"]
+        return None
+    roof_r=layer_r("ceiling_insulation")
+    floor_r=layer_r("floor_insulation")
+    ceiling_u=p.get("ceiling_u")
+    ceiling_u_basis="declared_equivalent_u" if finite(ceiling_u) else None
+    if ceiling_u is None and roof_r is not None and get("ceiling_other_r_m2k_w"):
+        ceiling_u=1/(roof_r+p["ceiling_other_r_m2k_w"])
+        ceiling_u_basis="declared_layers_with_equivalent_remainder"
     for name in ("ceiling","window","ground"):
+        u=ceiling_u if name=="ceiling" else p.get(name+"_u")
         if get(name+"_area_m2") and p[name+"_area_m2"]==0:
             conductance[name]=0
-        elif get(name+"_area_m2",name+"_u"):
-            conductance[name]=p[name+"_area_m2"]*p[name+"_u"]
+        elif get(name+"_area_m2") and finite(u):
+            conductance[name]=p[name+"_area_m2"]*u
     if volume is not None and get("air_changes_h"):
         conductance["ventilation"]=volume*p["air_changes_h"]*AIR_RHO*AIR_CP/3600
     if get("other_outdoor_h_w_k"):
@@ -105,15 +123,21 @@ def inventory(topology,room):
     outdoor_h=sum(conductance[k] for k in outdoor_keys) if full else None
     solid=sum(caps[k] for k in ("screed","wall") if k in caps)
     total=sum(caps.values()) if set(caps)=={"air","screed","wall"} else None
-    finish_r=p.get("finish_r_m2k_w")
+    finish_r=p.get("finish_r_m2k_w",layer_r("finish"))
     # Full screed thickness resistance is a construction reference, not pipe-to-air R.
     screed_r=p["screed_cm"]/100/p["screed_lambda"] if get("screed_cm","screed_lambda") else None
+    # Full-layer diffusion scale d²/alpha is not a measured response delay.
+    diffusion_h=p["screed_density"]*p["screed_cp"]*(p["screed_cm"]/100)**2/p["screed_lambda"]/3600 if get("screed_density","screed_cp","screed_cm","screed_lambda") else None
+    finish_rc_h=caps["screed"]*finish_r/p["heated_floor_m2"] if "screed" in caps and finite(finish_r) else None
     circuits=[c for c in topology.get("circuits",[]) if c.get("room_id")==room["id"]]
     return {"volume_m3":volume,"capacity_wh_k":caps,"declared_storage_wh_k":total,
             "known_solid_storage_wh_k":solid,"conductance_w_k":conductance,
             "outdoor_h_w_k":outdoor_h,"ground_h_w_k":conductance["ground"] if full else None,
             "ground_temperature_c":p.get("ground_temperature_c"),
             "finish_r_m2k_w":finish_r,"screed_r_m2k_w":screed_r,
+            "ceiling_insulation_r_m2k_w":roof_r,"floor_insulation_r_m2k_w":floor_r,
+            "ceiling_u":ceiling_u,"ceiling_u_basis":ceiling_u_basis,
+            "screed_diffusion_scale_h":diffusion_h,"finish_lumped_scale_h":finish_rc_h,
             "circuit_count":len(circuits),"pipe_length_m":sum(c["length_m"] for c in circuits) if circuits and all(finite(c.get("length_m")) for c in circuits) else None,
             "complete_envelope":bool(full),"allocation_confirmed":p.get("allocation_confirmed") is True,
             "advisory_only":True}
