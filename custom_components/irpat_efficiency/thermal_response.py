@@ -8,6 +8,7 @@ from statistics import median, mean
 from .equipment_reference import heating_flow_review, controller_context
 from .capacity_reference import capacity_at
 from .calculations import thermal_power_w
+from .topology import temperature_conflicts
 
 HOUR=3600
 SLOT=300
@@ -134,6 +135,7 @@ def observed_hour(topology,rows,start,*,changed=False):
         review=heating_flow_review(source,[v["flow_m3h"] for v in matched[sid]])
         if review is not None:
             result["sources"][sid]["equipment_flow_review"]=review
+    conflicts=temperature_conflicts(topology)
     mids={m["id"]:m.get("zone_id") for m in topology.get("manifolds",[])}
     for room in topology.get("rooms",[]):
         rid=room["id"]
@@ -149,9 +151,9 @@ def observed_hour(topology,rows,start,*,changed=False):
         temps=[rows.get(str(t),{}).get("rooms",{}).get(rid) for t in slots]
         outdoor=[rows.get(str(t),{}).get("rooms",{}).get("__outdoor__") for t in slots]
         fresh=bool(sensors) and len(set(sensors))==len(sensors) and all(any(start<=v<start+HOUR for v in x["reports"]) for x in readings.values())
-        r={"name":room.get("name",rid),"report_times":readings,"status":"insufficient_evidence"}
+        r={"name":room.get("name",rid),"report_times":readings,"status":"insufficient_evidence","sensor_conflict":rid in conflicts}
         result["rooms"][rid]=r
-        if changed or not fresh or sum(finite(v) for v in temps)<11 or sum(finite(v) for v in outdoor)<11 or not relevant or None in zones or len(zones)!=1:
+        if changed or rid in conflicts or not fresh or sum(finite(v) for v in temps)<11 or sum(finite(v) for v in outdoor)<11 or not relevant or None in zones or len(zones)!=1:
             continue
         # Unknown source assignment or overlapping source topology cannot prove isolation.
         if any(not s.get("zone_ids") for s in sources.values()):

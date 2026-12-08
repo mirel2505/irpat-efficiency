@@ -19,6 +19,24 @@ def _delta(first, last):
     return last - first if _number(first) and _number(last) and 0 <= first <= last else None
 
 
+def observed_binary(state, changed_at, now, previous=None, *, max_gap=90):
+    """Sample held HA binary state; reset at gaps and unseen transitions."""
+    if state not in ("on","off") or not _number(changed_at) or not _number(now) or changed_at>now:
+        return None,None
+    active=state=="on"
+    if previous:
+        elapsed=now-previous["timestamp"]
+        old=previous.get("changed_at")
+        if not 0<elapsed<=max_gap or not _number(old):
+            previous=None
+        elif previous["active"]==active:
+            if old!=changed_at:
+                previous=None
+        elif not previous["timestamp"]<=changed_at<=now:
+            previous=None
+    return {"timestamp":now,"changed_at":changed_at,"active":active},previous
+
+
 def observe(previous, sample, *, max_gap=90, boundary_confirmed=False, thermal_confirmed=False):
     """Pure transition tracker for regularly sampled binary state.
 

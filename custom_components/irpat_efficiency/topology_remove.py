@@ -24,6 +24,8 @@ def remove_item(topology, collection, identifier, *, confirmed=False):
         raise TopologyError('object_in_use')
     if collection == 'zones' and any(identifier in s.get('zone_ids', []) for s in topology['sources']):
         raise TopologyError('object_in_use')
+    if collection == 'rooms' and any(identifier in r.get('advanced_context',{}).get('neighbors',{}) for r in topology['rooms'] if r['id']!=identifier):
+        raise TopologyError('object_in_use')
     # Telemetry belongs to the removed object only; remove its associations,
     # not the HA entities or archived observations. No other object is removed.
     data = deepcopy(topology)
@@ -49,6 +51,8 @@ def removal_preview(topology, collection, identifiers):
     }
     blockers = [item['name'] for group, field in dependencies.get(collection, ())
                 for item in topology[group] if item.get(field) in chosen]
+    if collection == 'rooms':
+        blockers.extend(r['name'] for r in topology['rooms'] if chosen.intersection(r.get('advanced_context',{}).get('neighbors',{})))
     sources = [s['name'] for s in topology['sources']
                if collection == 'zones' and chosen.intersection(s.get('zone_ids', []))]
     return {'selected': [x['name'] for x in topology[collection] if x['id'] in chosen],

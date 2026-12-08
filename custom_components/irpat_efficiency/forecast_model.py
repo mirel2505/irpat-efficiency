@@ -73,7 +73,7 @@ def observations(report):
     start=report["start"]
     result={}
     for rid,v in obs.get("rooms",{}).items():
-        if rid in flagged: continue
+        if rid in flagged or v.get("sensor_conflict"): continue
         reports=v.get("report_times",{})
         if not reports or not all(any(finite(t) and start<=t<start+HOUR for t in s.get("reports",[])) for s in reports.values()):
             continue

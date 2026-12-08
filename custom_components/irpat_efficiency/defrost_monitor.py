@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .storage_identity import storage_key
 from .event_journal import EventJournal
-from .defrost import enabled_sources, observe
+from .defrost import enabled_sources, observe, observed_binary
 from .telemetry_reader import read_telemetry
 from .topology import empty_topology
 
@@ -28,6 +28,7 @@ class DefrostMonitor:
         self.store = Store(hass, 1, storage_key(entry, "defrost"))
         self.journal = EventJournal(self.store, "end", 2000)
         self.states = {}
+        self.binary_states = {}
         self.signatures = {}
         self.recoveries = {}
         self.cancel = None
@@ -59,6 +60,7 @@ class DefrostMonitor:
             for sid in set(self.states) - enabled:
                 interrupt(sid, 'configuration_changed')
                 self.states.pop(sid, None)
+                self.binary_states.pop(sid, None)
                 self.signatures.pop(sid, None)
             for source in topology["sources"]:
                 sid = source["id"]
@@ -80,13 +82,25 @@ class DefrostMonitor:
                 if self.signatures.get(sid) != signature:
                     interrupt(sid, 'configuration_changed')
                     self.states.pop(sid, None)
+                    self.binary_states.pop(sid, None)
                     self.signatures[sid] = signature
                 def value(role):
                     reading = index.get((sid, role), {})
                     return (reading.get("value") if reading.get("status") == "reported"
                             and reading.get("timestamp") is not None
                             and 0 <= stamp-reading["timestamp"] <= 60 else None)
-                sample = {"timestamp": stamp, "active": value("defrost"),
+                binary=self.hass.states.get(signature[0]) if signature[0] else None
+                old=self.binary_states.get(sid)
+                observed,continuity=observed_binary(binary.state if binary is not None else None,
+                    binary.last_changed.timestamp() if binary is not None else None,stamp,old)
+                if old is not None and continuity is None:
+                    self.states.pop(sid,None)
+                    interrupt(sid,"binary_observation_interrupted")
+                if observed is None:
+                    self.binary_states.pop(sid,None)
+                else:
+                    self.binary_states[sid]=observed
+                sample = {"timestamp": stamp, "active": observed["active"] if observed else None,
                           "electric_kwh": value("electrical_energy"), "supply_c": value("supply_temperature"),
                           "thermal_w": value("thermal_power"), "electric_confirmed": confirmed}
                 pending = self.recoveries.get(sid)
@@ -102,7 +116,7 @@ class DefrostMonitor:
                                        thermal_confirmed=thermal_confirmed)
                 self.states[sid] = state
                 if event:
-                    event = {"source_id": sid, "event_id": uuid4().hex, **event}
+                    event = {"source_id": sid, "event_id": uuid4().hex, "state_basis":"sampled_ha_binary_transitions", **event}
                     pending, fields = start_recovery(event, sample)
                     self.journal.append({**event, **fields})
                     if pending:
