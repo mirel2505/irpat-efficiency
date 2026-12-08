@@ -2034,6 +2034,28 @@ class IrpatEfficiencyPanel extends HTMLElement {
     parent.append(details);
   }
 
+  readinessReview(data) {
+    const box=this.node("section",undefined,"card");
+    box.append(this.node("h3",this.t("Verificare pregătire analize","Analysis readiness review")));
+    if(!data)return box;
+    box.append(this.node("p",data.ready+this.t(" pregătite · "," ready · ")+data.review+this.t(" de verificat · "," to review · ")+data.optional_missing+this.t(" opționale lipsă"," optional missing")));
+    const labels={room_temperature:this.t("Temperatură cameră","Room temperature"),room_construction:this.t("Date constructive și anvelopă","Construction and envelope"),dynamic_parameters:this.t("Parametri model dinamic","Dynamic model parameters"),outdoor:this.t("Sursă temperatură exterior","Outdoor temperature source"),source_hydraulics:this.t("Tur, retur și debit","Supply, return and flow"),source_mode:this.t("Regim sursă","Source operating mode"),fluid:this.t("Proprietăți agent termic","Fluid properties"),defrost:this.t("Senzor degivrare","Defrost sensor"),capacity_grid:this.t("Tabel capacitate","Capacity grid"),power_boundary:this.t("Puteri măsurate independente, limită confirmată","Independent measured powers, confirmed boundary"),hybrid_isolation:this.t("Izolarea surselor hibride: regim și debit independent pentru fiecare","Hybrid source isolation: independent mode and flow for each source"),hourly_forecast:this.t("Prognoză orară disponibilă","Hourly forecast available")};
+    for(const c of data.checks||[]){
+      const row=this.node("details",undefined,"journal-record");
+      row.append(this.node("summary",(c.status==="ready"?"✓ ":c.status==="review"?"! ":"○ ")+(c.owner?c.owner+" · ":"")+(labels[c.code]||c.code)));
+      if(c.entity_id)row.append(this.node("small",c.entity_id));
+      if(c.conflict)row.append(this.node("p",this.t("Senzor partajat între camere sau cu exteriorul.","Shared room or outdoor sensor."),"status-warm"));
+      if(c.missing?.length)row.append(this.node("small",c.missing.join(", ")));
+      for(const r of c.readings||[])row.append(this.node("p",(r.role?r.role+" · ":"")+r.entity_id+" · "+r.status+(Number.isFinite(r.age_seconds)?" · "+(r.age_seconds/60).toFixed(1)+" min":"")+(r.unit?" · "+r.unit:"")));
+      if(c.code==="hourly_forecast")row.append(this.node("p",c.candidates?.length?c.candidates.map(x=>x.entity_id+(x.available?"":" (unavailable)")).join(", "):this.t("Nicio entitate HA nu declară prognoză orară. Configurează un furnizor care o oferă.","No HA entity advertises hourly forecasts. Configure a provider that supports them.")));
+      box.append(row);
+    }
+    const save=this.node("button",this.t("Exportă auditul local JSON","Export local JSON audit"));
+    save.type="button";save.addEventListener("click",()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=this.node("a");a.href=url;a.download="thermelyvo-readiness.json";a.click();URL.revokeObjectURL(url);});
+    box.append(save,this.node("small",this.t("Pregătirea configurației nu validează algoritmii pe teren. Exportul conține ID-uri locale și trebuie partajat numai cu persoane autorizate.","Configuration readiness does not establish field model validity. Export contains local IDs; share only with authorized people."),"muted"));
+    return box;
+  }
+
   renderSetup(main) {
     const d=this.setup,t=d.topology;
     const box=this.node("section",undefined,"setup");
@@ -2335,6 +2357,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       f.finish();
     }
     if(this.setupStep===5){
+      section.append(this.readinessReview(d.readiness));
       section.append(this.node("p",this.t("Poți încheia configurarea chiar dacă nu ai toți senzorii sau circuitele. Analizele care au nevoie de date lipsă rămân indisponibile.","You can finish without every sensor or loop. Analyses that require missing data remain unavailable.")));
       for(const [icon,label,done] of steps.slice(0,5))section.append(this.node("p",icon+" "+label+" — "+(done?this.t("Configurat","Configured"):this.t("De verificat","Review needed"))));
       this.setupButton(section,this.t("Finalizează","Finish"),()=>{this.setup=null;this.setupError='';this.setupMessage='';this.refresh();});

@@ -12,6 +12,7 @@ from .telemetry_reader import read_telemetry
 from .live_diagnostics import live_diagnostics
 from .adaptive_evidence import NUMERIC_ROLES
 from .advanced_context import read_context, forecast_points
+from .readiness import supports_hourly
 
 class IntelligenceMonitor:
     def __init__(self,hass,entry):
@@ -126,7 +127,7 @@ class IntelligenceMonitor:
             self.forecast_cache=None
             if eid and self.hass.services.has_service("weather","get_forecasts"):
                 state=self.hass.states.get(eid)
-                if state is not None:
+                if state is not None and supports_hourly(state.attributes.get("supported_features",0)):
                     try:
                         async with asyncio.timeout(8):
                             payload=await self.hass.services.async_call("weather","get_forecasts",{"entity_id":eid,"type":"hourly"},blocking=True,return_response=True)

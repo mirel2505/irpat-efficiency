@@ -22,6 +22,7 @@ from .accounting_meter import configure_raw_meter, meter_unit
 from .building_details import configure_building
 from .room_physics import configure_room, inventory as room_inventory
 from .advanced_context import configure as configure_context
+from .readiness import audit
 
 
 def revision(entry):
@@ -84,13 +85,17 @@ def source_entities(hass):
 def snapshot(hass, entry):
     topology = entry.options.get("topology", empty_topology())
     floors, areas = read_structure(hass)
-    return {"revision": revision(entry), "topology": topology,
+    rooms=read_rooms(hass, topology)
+    telemetry=read_telemetry(hass, topology)
+    weather=[{"entity_id":s.entity_id,"supported_features":s.attributes.get("supported_features",0),"available":s.state not in ("unknown","unavailable")} for s in hass.states.async_all() if s.entity_id.startswith("weather.")]
+    return {"revision": revision(entry),
+            "readiness":audit(topology,rooms,telemetry,weather), "topology": topology,
             "native_floors": floors, "native_areas": areas,
             "entities": list(temperature_entities(hass).values()),
-            "room_temperatures": read_rooms(hass, topology),
+            "room_temperatures": rooms,
             "room_physics_preview": {r["id"]:room_inventory(topology,r) for r in topology.get("rooms",[])},
             "source_entities": source_entities(hass),
-            "source_readings": [s for s in read_telemetry(hass, topology) if s["group"] == "sources"]}
+            "source_readings": [s for s in telemetry if s["group"] == "sources"]}
 
 
 def _room_fields(payload):
