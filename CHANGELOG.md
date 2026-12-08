@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-rc.6 — Readiness and validation hardening (2026-12-08)
+
+Read-only local setup audit with explicit missing configuration and telemetry status, hourly weather capability checks, JSON audit export, coalesced journal summary calculations, and retained-history regression tests. No equipment control, inferred missing data or claim of field validation. [Validation notes](docs/RC6_VALIDATION.md).
+
 ## 0.1.0-rc.5 — Adaptive evidence, room dynamics and source optimization (2026-12-08)
 
 Experimental advisory release. Adaptive distinct-report cadence (separate from strict power/isolation gates), conditional long-lived manual flow distributions with explicit blocking reasons, three-node air/slab/wall model and neighbor exchange, observed near-steady room heat demand, optional room and environmental sensors and window contacts, hourly weather forecast archive and independently validated 1/3/6/12/24-hour conditional models, persistent supply/frequency discrepancy diagnostics, sampled binary defrost transitions with strict energy boundaries, matched curve trials, and declared thermal/economic hybrid crossing intervals. Forecasts and recommendations require eligible measured data and configured inputs. Historical spread is not a confidence interval; model parameters and gains are not inferred physical truth. No PV, equipment writes, automatic trials or guaranteed optimal curve. Backup before updating; retain existing installation and journal. Publication gated by all three CI suites on main. [RC5 technical notes](docs/RC5_DEVELOPMENT.md).
