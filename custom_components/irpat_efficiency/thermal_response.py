@@ -88,6 +88,20 @@ def observed_hour(topology,rows,start,*,changed=False):
         powers=[thermal_power_w(v["flow_m3h"],v["supply_c"],v["return_c"],source.get("density_kg_m3"),source.get("cp_j_kgk")) for v in matched[sid]]
         if len(powers)==EXPECTED and all(finite(v) and v>0 for v in powers):
             result["sources"][sid]["aligned_calculated_heat_w"]=mean(powers)
+        # Independent paired measured power only, on a confirmed measurement boundary.
+        bindings=[b for b in topology.get("telemetry",[]) if b.get("group")=="sources" and b.get("owner_id")==sid and b.get("role") in ("thermal_power","electrical_power")]
+        ids=[b.get("entity_id") for b in bindings]
+        all_bindings=topology.get("telemetry",[])
+        if source.get("power_boundary_confirmed") is True and len(ids)==2 and len(set(ids))==2 and all(isinstance(e,str) and sum(b.get("entity_id")==e for b in all_bindings)==1 for e in ids):
+            paired=[]
+            for stamp in slots:
+                row=rows.get(str(stamp),{});at=capture_time(row,stamp)
+                if at is None or regime(row,source,roles[sid],at)!="heating":continue
+                q=value(row,sid,"thermal_power",at,"W");e=value(row,sid,"electrical_power",at,"W")
+                if finite(q) and finite(e) and q>0 and e>0 and abs(sample(row,sid,"thermal_power")["timestamp"]-sample(row,sid,"electrical_power")["timestamp"])<=300:
+                    paired.append((q,e))
+            if len(paired)==EXPECTED:
+                result["sources"][sid]["aligned_measured_heating"]={"thermal_w":mean(q for q,e in paired),"electric_w":mean(e for q,e in paired),"slots":EXPECTED}
         # Keep actuator telemetry separate from a proven cause. Requested and actual
         # frequency, target and actual supply must be fresh and time-aligned.
         comparisons={"target_supply_gap_c":[],"frequency_gap_hz":[],"pump_pwm_pct":[]}

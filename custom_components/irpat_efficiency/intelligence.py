@@ -116,7 +116,7 @@ def make_report(topology,epoch,start,samples,journal,advice,*,configuration_chan
             "thermal_observation":observation,
             "adaptive_reports":hourly_reports(samples,start) if not configuration_changed else {},
             "advanced_context":context,
-            "source_optimization":hourly_review(topology,observation,physics,diagnostics,context,start) if not configuration_changed else {},
+            "source_optimization":hourly_review(topology,observation,physics,diagnostics,context,start,hydraulics) if not configuration_changed else {},
             "weather_forecast":forecast,
             "adaptive_distribution":distribution,
             "adaptive_distribution_review":distribution_review,

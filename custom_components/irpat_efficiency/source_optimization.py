@@ -3,6 +3,10 @@
 No automatic switching, manufacturer-limit inference or claim of optimality.
 """
 from collections import defaultdict
+from copy import deepcopy
+import hashlib
+import json
+from datetime import datetime
 from math import isfinite
 from statistics import mean
 from .weather_reference import factory_curve
@@ -29,7 +33,7 @@ def served_rooms(topology,source):
         return []
     return rooms
 
-def hourly_review(topology,observation,physics,diagnostics,context,start):
+def hourly_review(topology,observation,physics,diagnostics,context,start,hydraulics=None):
     result={}
     for s in topology.get("sources",[]):
         sid=s["id"]
@@ -68,6 +72,8 @@ def hourly_review(topology,observation,physics,diagnostics,context,start):
             if gate and regime and s.get("equipment_profile")=="hyundai_r32_mono_6_be30" and finite(r.get("supply_c")) and all(abs(x)<=.3+1e-9 for x in r["room_errors_c"].values()):
                 if not any(context.get(rid,{}).get("window_open",{}).get("open_observed") for rid in room_ids):
                     r["curve_fit_errors"]={str(n):factory_curve(regime,n,r["outdoor_c"])-r["supply_c"] for n in range(1,9) if factory_curve(regime,n,r["outdoor_c"]) is not None}
+                    trial=curve_trial(topology,s,v,hydraulics or {},start,r["outdoor_c"])
+                    if trial:r["curve_trial"]=trial
         # Declared no-gains steady heat-loss scenario, not measured demand.
         inv=[inventory(topology,q) for q in rooms]
         if not all(x and x.get("complete_envelope") for x in inv): continue
@@ -97,13 +103,67 @@ def hourly_review(topology,observation,physics,diagnostics,context,start):
                 "basis":"declared_steady_loss_and_lab_capacity_no_gains_or_defrost_derating"}
     return result
 
+def curve_trial(topology,source,observation,hydraulics,start,outdoor):
+    """Compare only manually declared curves with unchanged other declarations.
+    Require complete recent manual circuit profiles and independent measured power.
+    """
+    number=source.get("controller_reference",{}).get("declared_curve")
+    if type(number) is not int or not 1<=number<=8:return None
+    measured=observation.get("aligned_measured_heating",{})
+    if measured.get("slots")!=12 or not all(finite(measured.get(k)) and measured[k]>0 for k in ("thermal_w","electric_w")):return None
+    zones=set(source.get("zone_ids",[]));mids={m["id"] for m in topology.get("manifolds",[]) if m.get("zone_id") in zones}
+    if not mids:return None
+    flows={}
+    for mid in sorted(mids):
+        h=hydraulics.get(mid,{})
+        snap=h.get("last_manual") or {}
+        if snap.get("complete") is not True or h.get("events") or h.get("observed_changes"):return None
+        try:
+            t=datetime.fromisoformat(snap["timestamp"])
+            age=start-t.timestamp() if t.utcoffset() is not None else -1
+        except (ValueError,TypeError,KeyError,OverflowError):return None
+        if not 0<age<=48*HOUR or snap.get("phase") not in ("observation","after","adjustment"):return None
+        if not all(finite(v) and v>=0 for v in snap["flows_lmin"].values()):return None
+        flows[mid]=snap["flows_lmin"]
+    cfg=deepcopy(topology)
+    for s in cfg.get("sources",[]):
+        if s["id"]==source["id"]:s.get("controller_reference",{}).pop("declared_curve",None)
+    fingerprint=hashlib.sha256(json.dumps([cfg,flows],sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    return {"fingerprint":fingerprint,"curve":number,"outdoor_band_start_c":2*int(outdoor//2),**measured}
+
+def compare_trials(rows):
+    groups=defaultdict(list)
+    for t,v in rows:
+        q=v.get("curve_trial")
+        if q:groups[q["curve"],q["outdoor_band_start_c"]].append((t,q))
+    curves={n for n,b in groups}
+    if len(curves)<2:return None
+    # Compare only the same weather bands with adequate evidence in every curve.
+    bands=sorted({b for n,b in groups if all((c,b) in groups and len(groups[c,b])>=6 and len({t//86400 for t,_ in groups[c,b]})>=2 for c in curves)})
+    if len(bands)<2:return None
+    scores=[]
+    for c in sorted(curves):
+        chosen=[(t,q) for b in bands for t,q in groups[c,b]]
+        if len(chosen)<24 or len({t//86400 for t,_ in chosen})<3:return None
+        ratios=[]
+        for b in bands:
+            loads=[mean(q["thermal_w"] for _,q in groups[n,b]) for n in curves]
+            if min(loads)<=0 or max(loads)>1.15*min(loads):return None
+            x=groups[c,b];ratios.append(sum(q["electric_w"] for _,q in x)/sum(q["thermal_w"] for _,q in x))
+        scores.append({"curve":c,"sampled_electric_per_heat":mean(ratios),"hours":len(chosen)})
+    scores.sort(key=lambda q:q["sampled_electric_per_heat"])
+    return {"scores":scores,"weather_bands_c":bands,"best_observed":scores[0] if scores[0]["sampled_electric_per_heat"]<=.95*scores[1]["sampled_electric_per_heat"] else None,
+            "basis":"matched_heating_samples_not_full_period_energy_or_proven_optimum"}
+
 def summarize(reports):
     by=defaultdict(list)
+    trials=defaultdict(list)
     for r in sorted(reports,key=lambda r:r["start"]):
         if r.get("configuration_changed") or any(x.get("events") or x.get("observed_changes") for x in r.get("hydraulics",{}).values()):
             continue
         for sid,v in r.get("source_optimization",{}).items():
             by[(r.get("epoch"),sid)].append((r["start"],v))
+            if v.get("curve_trial"):trials[(sid,v["curve_trial"]["fingerprint"])].append((r["start"],v))
     results=[]
     for (epoch,sid),rows in by.items():
         t,last=rows[-1]
@@ -130,6 +190,9 @@ def summarize(reports):
             item["curve_reference"]={"hours":len(fit),"scores":scores,
                 "closest_reference":min(safe,key=lambda s:(s["mae_c"],s["curve"])) if safe else None,
                 "basis":"match_previously_balanced_supply_not_proven_optimum"}
+        if last.get("curve_trial"):
+            trial=compare_trials(trials[(sid,last["curve_trial"]["fingerprint"])])
+            if trial:item["curve_trial_comparison"]=trial
         grid=last.get("hybrid_scenario")
         if grid:
             def brackets(values):
