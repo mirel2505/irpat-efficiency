@@ -1402,6 +1402,7 @@ class IrpatEfficiencyPanel extends HTMLElement {
       for(const v of s.source_modes||[])body.append(this.node("p",v.name+" · "+Object.entries(v.samples).map(([m,n])=>(modeNames[m]||modeNames.unknown)+": "+n).join(" · ")));
       for(const [k,n] of Object.entries(s.diagnostic_statuses||{}))body.append(this.node("p",state(k)+" · "+n+" "+this.t("analize","analyses")));
       this.thermalResponseDetails(body,s.thermal_response);
+      this.roomModelDetails(body,s.room_model);
       body.append(this.node("h3",this.t("Evaluarea și învățarea reglajelor","Adjustment evaluation and learning")));
       for(const e of s.adjustment_effects||[])body.append(this.node("p",(e.room||e.zone)+" · "+({improved:this.t("Echilibru îmbunătățit","Improved balance"),worsened:this.t("Echilibru agravat","Worsened balance"),overshot:this.t("Reglaj excesiv","Overshot"),inconclusive:this.t("Neconcludent","Inconclusive")}[e.outcome]||this.t("Necunoscut","Unknown"))+" · "+(e.saved_review?this.t("Evaluare salvată","Saved review"):this.t("Necesită confirmare","Needs confirmation"))));
       body.append(this.node("h3",this.t("Recomandări distincte","Distinct recommendations")));
@@ -1452,6 +1453,21 @@ class IrpatEfficiencyPanel extends HTMLElement {
     if(v.ahs_thresholds_differ)d.append(this.node("p",this.t("T4HMIN și T4_AHS_ON diferă. Verifică dacă acesta este regimul hibrid intenționat; pragurile nu dovedesc pornirea centralei.","T4HMIN and T4_AHS_ON differ. Review intended hybrid strategy; thresholds do not prove boiler activation."),"muted"));
     for(const s of v.sources||[]){const link=this.node("a",s.title);link.href=s.url;link.target="_blank";link.rel="noopener noreferrer";d.append(link);}
     parent.append(d);
+  }
+
+  roomModelDetails(parent,data) {
+    if(!data)return;
+    const fmt=v=>Number.isFinite(v)?v.toFixed(2):"—";
+    parent.append(this.node("h3",this.t("Model termic experimental pe cameră","Experimental room thermal model")));
+    parent.append(this.node("small",this.t("Validare cronologică separată de învățare. Întârzierea selectată este asociativă, nu timpul fizic al șapei. Nicio recomandare automată.","Chronological validation separate from training. Selected lag is associative, not the physical slab time constant. No automatic adjustment."),"muted"));
+    const statuses={collecting:this.t("Colectare date","Collecting evidence"),insufficient_variation:this.t("Variație insuficientă","Insufficient variation"),out_of_domain:this.t("Condiții în afara datelor de învățare","Conditions outside training domain"),not_validated:this.t("Nu depășește modelele simple","Does not outperform simple baselines"),holdout_passed:this.t("Test temporal independent trecut (experimental)","Temporal holdout passed (experimental)")};
+    for(const m of data.models||[]){
+      parent.append(this.node("p",m.room+" · "+m.eligible_examples+this.t(" exemple eligibile · "," eligible examples · ")+(statuses[m.status]||m.status)));
+      if(m.test)parent.append(this.node("small",this.t("Întârziere candidată ","Candidate lag ")+m.candidate_lag_h+" h · MAE "+fmt(m.test.mae_c)+" °C · "+this.t("bază persistență ","persistence baseline ")+fmt(m.test.persistence_mae_c)+" °C · "+this.t("bază tendință ","trend baseline ")+fmt(m.test.trend_mae_c)+" °C · n="+m.test.count,"muted"));
+      if(m.conditional_next_hour){const q=m.conditional_next_hour;parent.append(this.node("p",this.t("Estimare condiționată pentru ora următoare: ","Conditional next-hour estimate: ")+fmt(q.mean_temperature_c)+" °C · "+new Date(q.start*1000).toLocaleString()+this.t(" · numai dacă regimul rămâne comparabil."," · only if operating conditions remain comparable.")));}
+    }
+    if(!data.models?.length)parent.append(this.node("p",this.t("Nu există încă ferestre complete pentru model.","No complete model windows yet."),"muted"));
+    for(const v of data.daylight_associations||[])parent.append(this.node("p",v.room+" · "+this.t("Încălzire relativă mai mare ziua: ","Greater relative warming in daylight: ")+fmt(v.difference_c_h)+" °C/h · "+v.day_count+"/"+v.night_count+this.t(" ore zi/noapte. Verifică soarele și aporturile interne; cauza nu este confirmată."," day/night hours. Review sunlight and internal gains; cause is unconfirmed.")));
   }
 
   thermalResponseDetails(parent,data) {

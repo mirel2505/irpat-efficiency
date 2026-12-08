@@ -6,6 +6,7 @@ from statistics import mean
 from copy import deepcopy
 from .temperature import comfort_tolerance
 from .thermal_response import observed_hour, response_summary
+from .room_model import analyze as analyze_room_model
 
 HOUR=3600
 SLOT=300
@@ -182,7 +183,8 @@ def summary(reports,now):
                      "telemetry":list(telemetry.values()),"source_modes":list(modes.values()),
                      "adjustment_effects":list(effects.values()),
                      "manual_events":sum(len(m["events"]) for r in rows for m in r["hydraulics"].values()),
-                     "thermal_response":response_summary(rows)}
+                     "thermal_response":response_summary(rows),
+                     "room_model":analyze_room_model(rows,now)}
     return result
 
 

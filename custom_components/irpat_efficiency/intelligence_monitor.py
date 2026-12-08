@@ -81,6 +81,12 @@ class IntelligenceMonitor:
         telemetry=read_telemetry(self.hass,topology)
         modes=read_modes(self.hass,topology,dt_util.utcnow().timestamp())
         captured_at=dt_util.utcnow().timestamp()
+        sun=self.hass.states.get("sun.sun")
+        daylight=None
+        if sun is not None and sun.state in ("above_horizon","below_horizon"):
+            reported=getattr(sun,"last_reported",None) or sun.last_updated
+            if 0<=captured_at-reported.timestamp()<=900:
+                daylight="day" if sun.state=="above_horizon" else "night"
         report_times={}
         for rid,room in rooms.items():
             report_times[rid]={}
@@ -96,6 +102,7 @@ class IntelligenceMonitor:
         self.pending[str(int(stamp)//SLOT*SLOT)]={
             "rooms":dict(values),
             "captured_at":captured_at,
+            "daylight":daylight,
             "room_report_times":report_times,
             "telemetry":{":".join(s[k] for k in ("group","owner_id","role")):
                 {k:s.get(k) for k in ("value","unit","status","timestamp")} for s in telemetry},

@@ -80,6 +80,8 @@ def observed_hour(topology,rows,start,*,changed=False):
         "matched_heating_slots":len(matched[sid]),
         "hydraulics":{k:{"mean":mean(v[k] for v in matched[sid]),"min":min(v[k] for v in matched[sid]),"max":max(v[k] for v in matched[sid])}
                       for k in ("supply_c","return_c","delta_t_c","flow_m3h")} if matched[sid] else {}} for sid,s in sources.items()},"rooms":{}}
+    daylight=[rows.get(str(t),{}).get("daylight") if capture_time(rows.get(str(t),{}),t) is not None else None for t in slots]
+    result["daylight"]=daylight[0] if daylight[0] in ("day","night") and all(v==daylight[0] for v in daylight) else None
     for sid,source in sources.items():
         # Keep actuator telemetry separate from a proven cause. Requested and actual
         # frequency, target and actual supply must be fresh and time-aligned.
